@@ -112,6 +112,8 @@ button { cursor: pointer; }
 .day .line { font-size: 14px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .day .net { margin-top: auto; font-size: 11px; color: var(--muted); }
 .day.has { border-color: var(--line-has); }
+:root[data-theme="light"] .day { background: #E4E6EB; }
+:root[data-theme="light"] .day:hover { background: #D8DBE2; }
 
 /* Sheet */
 .overlay { position: fixed; inset: 0; background: rgba(0,0,0,.55); z-index: 40; }
@@ -178,13 +180,14 @@ form { display: flex; flex-direction: column; gap: 14px; }
   .stat { padding: 10px 12px; border-radius: 12px; }
   .stat p { font-size: 11px; }
   .stat strong { font-size: 16px; }
-  .calendar { padding: 8px; border-radius: 16px; }
-  .weekdays, .grid { gap: 4px; }
+  .calendar { margin: 0 -12px; padding: 8px 2px; border-left: 0; border-right: 0; border-radius: 0; }
+  .weekdays, .grid { gap: 2px; }
   .weekdays span { font-size: 11px; }
   .grid { grid-auto-rows: minmax(68px, 1fr); }
-  .day { padding: 6px 4px; border-radius: 10px; align-items: center; text-align: center; gap: 2px; }
+  .day { padding: 6px 1px; border-radius: 8px; align-items: center; text-align: center; gap: 2px; }
   .day .num { margin: 0; width: 26px; height: 26px; font-size: 13px; }
-  .day .line { font-size: 10px; max-width: 100%; }
+  .day .line { font-size: clamp(8px, 2.6vw, 12px); letter-spacing: -.02em; max-width: 100%; }
+  .day .cur { display: none; }
   .day .net { display: none; }
 
   .sheet { top: auto; left: 0; width: 100%; max-height: 92vh; border-left: 0; border-top: 1px solid var(--line); border-radius: 22px 22px 0 0; padding: 18px 16px; padding-bottom: max(18px, env(safe-area-inset-bottom)); animation: slideUp .22s ease-out; }

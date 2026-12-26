@@ -25,6 +25,9 @@
     return money.format(a);
   };
 
+  // Day cells: the $ goes in its own span so phones can hide it and fit the full amount
+  const cellMoney = (n) => compact(n).replace('$', '<span class="cur">$</span>');
+
   // ---------- Data ----------
   let entries = load();
 
@@ -97,8 +100,8 @@
 
       let label = `${MONTHS[d.getMonth()]} ${d.getDate()}`;
       let html = `<span class="num">${d.getDate()}</span>`;
-      if (s.inc) { html += `<span class="line pos">${compact(s.inc)}</span>`; label += `, income ${money.format(s.inc)}`; }
-      if (s.out) { html += `<span class="line neg">${compact(s.out)}</span>`; label += `, expenses ${money.format(s.out)}`; }
+      if (s.inc) { html += `<span class="line pos">${cellMoney(s.inc)}</span>`; label += `, income ${money.format(s.inc)}`; }
+      if (s.out) { html += `<span class="line neg">${cellMoney(s.out)}</span>`; label += `, expenses ${money.format(s.out)}`; }
       if (list.length > 1) html += `<span class="net">${list.length} transactions</span>`;
       btn.innerHTML = html;
       btn.setAttribute('aria-label', label);
