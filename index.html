@@ -11,6 +11,10 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="styles.css">
+  <script>
+    // Apply the saved theme before the first paint
+    try { if (localStorage.getItem('finanzeee.theme') === 'light') document.documentElement.dataset.theme = 'light'; } catch {}
+  </script>
 </head>
 <body>
   <div class="app">
@@ -29,6 +33,10 @@
         </button>
         <button class="ghost-btn" id="today">Today</button>
       </div>
+      <div class="top-actions">
+      <button class="icon-btn" id="themeBtn" aria-label="Dark mode" aria-pressed="true">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1111.2 3a7 7 0 009.8 9.8z"/></svg>
+      </button>
       <div class="menu">
         <button class="icon-btn" id="menuBtn" aria-label="Menu" aria-haspopup="true" aria-expanded="false">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="5" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="12" cy="19" r="1"/></svg>
@@ -37,6 +45,7 @@
           <button id="exportBtn">Export backup</button>
           <label class="file-btn">Import backup<input type="file" id="importInput" accept="application/json" hidden></label>
         </div>
+      </div>
       </div>
     </header>
 

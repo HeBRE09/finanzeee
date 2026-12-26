@@ -294,6 +294,21 @@
     reader.readAsText(file);
   }
 
+  // ---------- Theme ----------
+  function setTheme(theme) {
+    const light = theme === 'light';
+    if (light) document.documentElement.dataset.theme = 'light';
+    else delete document.documentElement.dataset.theme;
+    $('themeBtn').setAttribute('aria-pressed', String(!light));
+    document.querySelector('meta[name="theme-color"]').content = light ? '#F2F2F7' : '#0B0F14';
+  }
+  setTheme(document.documentElement.dataset.theme);
+  $('themeBtn').addEventListener('click', () => {
+    const next = document.documentElement.dataset.theme === 'light' ? 'dark' : 'light';
+    setTheme(next);
+    try { localStorage.setItem('finanzeee.theme', next); } catch {}
+  });
+
   // ---------- Events ----------
   $('prev').addEventListener('click', () => shiftMonth(-1));
   $('next').addEventListener('click', () => shiftMonth(1));
