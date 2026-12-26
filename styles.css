@@ -223,6 +223,11 @@ form { display: flex; flex-direction: column; gap: 14px; }
 .cat-picks button:hover { background: var(--panel-2); }
 .cat-picks button:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 .cat-picks button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: #0B0F14; }
+.pick-pair { display: inline-flex; max-width: 100%; }
+.pick-pair button:first-child { border-radius: 18px 0 0 18px; border-right: 0; padding-right: 6px; min-width: 0; }
+.cat-picks .pick-x { border-radius: 0 18px 18px 0; border-left: 0; padding: 0 12px 0 8px; font-size: 18px; line-height: 1; color: var(--muted); flex-shrink: 0; }
+.cat-picks .pick-x:hover { color: var(--neg); }
+.cat-picks button[aria-pressed="true"] + .pick-x { background: var(--accent); border-color: var(--accent); color: #0B0F14; }
 .form-actions { display: flex; gap: 10px; }
 .form-actions .primary-btn { flex: 1; }
 

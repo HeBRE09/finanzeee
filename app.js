@@ -17,7 +17,8 @@
   };
   const catName = (c) => OLD_CATS[c] || c;
   // Hand-typed names: "Credit card" and "credit  CARD" are the same category
-  const catKey = (c) => String(catName(c) || '').trim().replace(/\s+/g, ' ').toUpperCase();
+  const textKey = (t) => String(t || '').trim().replace(/\s+/g, ' ').toUpperCase();
+  const catKey = (c) => textKey(catName(c));
 
   const $ = (id) => document.getElementById(id);
   const money = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' });
@@ -414,7 +415,7 @@
   new ResizeObserver(setHead).observe(head);
   $('toCalendar').addEventListener('click', () => $('calPage').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }));
   window.addEventListener('scroll', hideTip, { passive: true });
-  // Always open on the charts
+  // Always open on the same page: charts on a computer, calendar on a phone
   if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
 
   // ---------- Day sheet ----------
@@ -442,7 +443,7 @@
   }
 
   function renderDay() {
-    renderCatPicks();
+    renderPicks();
     const list = entries.filter((e) => e.date === selectedKey);
     const s = sumFor(list);
     $('daySum').innerHTML =
@@ -480,20 +481,39 @@
     }
   }
 
-  // Categories already used for this type of entry, most used first, ready to pick again
-  function renderCatPicks() {
+  // Saved comments the user removed from the list; the transactions keep their comment
+  const HIDDEN_KEY = 'finanzeee.hiddenComments.v1';
+  let hiddenComments = new Set();
+  try { hiddenComments = new Set(JSON.parse(localStorage.getItem(HIDDEN_KEY) || '[]')); } catch {}
+  function setCommentHidden(key, hide) {
+    if (hiddenComments.has(key) === hide) return;
+    if (hide) hiddenComments.add(key); else hiddenComments.delete(key);
+    localStorage.setItem(HIDDEN_KEY, JSON.stringify([...hiddenComments]));
+  }
+
+  function renderPicks() {
+    renderPickList($('cat'), $('catPicks'), (e) => catName(e.cat));
+    renderPickList($('note'), $('notePicks'), (e) => e.note, hiddenComments, (key, name) => {
+      setCommentHidden(key, true);
+      if (textKey($('note').value) === key) $('note').value = '';
+      renderPicks();
+      toast(`"${name}" removed · tap to undo`, () => { setCommentHidden(key, false); renderPicks(); });
+    });
+  }
+
+  // Texts already used for this type of entry, most used first, ready to pick again
+  function renderPickList(input, box, textOf, hidden, onRemove) {
     const used = new Map();
     for (const e of entries) {
-      const key = catKey(e.cat);
-      if (e.type !== currentType() || !key) continue;
-      const u = used.get(key) || { name: String(catName(e.cat)).trim(), count: 0 };
+      const key = textKey(textOf(e));
+      if (e.type !== currentType() || !key || (hidden && hidden.has(key))) continue;
+      const u = used.get(key) || { name: String(textOf(e)).trim(), count: 0 };
       u.count++;
       used.set(key, u);
     }
-    const typed = catKey($('cat').value);
+    const typed = textKey(input.value);
     const picks = [...used].sort((a, b) => b[1].count - a[1].count || a[0].localeCompare(b[0]))
       .filter(([key]) => !typed || used.has(typed) || key.includes(typed)).slice(0, 12);
-    const box = $('catPicks');
     box.innerHTML = '';
     box.hidden = !picks.length;
     for (const [key, u] of picks) {
@@ -501,8 +521,18 @@
       b.type = 'button';
       b.textContent = u.name;
       b.setAttribute('aria-pressed', String(key === typed));
-      b.addEventListener('click', () => { $('cat').value = key === typed ? '' : u.name; renderCatPicks(); });
-      box.appendChild(b);
+      b.addEventListener('click', () => { input.value = key === typed ? '' : u.name; renderPicks(); });
+      if (!onRemove) { box.appendChild(b); continue; }
+      const x = document.createElement('button');
+      x.type = 'button';
+      x.className = 'pick-x';
+      x.textContent = '×';
+      x.setAttribute('aria-label', `Remove ${u.name} from saved comments`);
+      x.addEventListener('click', () => onRemove(key, u.name));
+      const pair = document.createElement('span');
+      pair.className = 'pick-pair';
+      pair.append(b, x);
+      box.appendChild(pair);
     }
   }
 
@@ -514,7 +544,7 @@
     $('typeOut').checked = true;
     $('saveBtn').textContent = 'Add';
     $('cancelEdit').hidden = true;
-    renderCatPicks();
+    renderPicks();
   }
 
   function startEdit(id) {
@@ -523,9 +553,9 @@
     editingId = id;
     $(TYPES[e.type].radio).checked = true;
     $('cat').value = catName(e.cat) || '';
-    renderCatPicks();
     $('amount').value = String(e.amount);
     $('note').value = e.note || '';
+    renderPicks();
     $('saveBtn').textContent = 'Save changes';
     $('cancelEdit').hidden = false;
     $('amount').focus();
@@ -551,9 +581,11 @@
 
     if (editingId) {
       const e = entries.find((x) => x.id === editingId);
+      if (e && textKey(e.note) !== textKey(data.note)) setCommentHidden(textKey(data.note), false);
       if (e) Object.assign(e, data);
       toast('Transaction updated');
     } else {
+      setCommentHidden(textKey(data.note), false); // used again, so it is saved again
       entries.push({ id: uid(), date: selectedKey, ...data, createdAt: Date.now() });
       toast(`${TYPES[data.type].name} added`);
     }
@@ -645,8 +677,9 @@
   $('overlay').addEventListener('click', closeDay);
   $('entryForm').addEventListener('submit', onSubmit);
   $('cancelEdit').addEventListener('click', resetForm);
-  $('cat').addEventListener('input', renderCatPicks);
-  Object.values(TYPES).forEach((t) => $(t.radio).addEventListener('change', renderCatPicks));
+  $('cat').addEventListener('input', renderPicks);
+  $('note').addEventListener('input', renderPicks);
+  Object.values(TYPES).forEach((t) => $(t.radio).addEventListener('change', renderPicks));
 
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && !$('sheet').hidden) closeDay();
@@ -685,4 +718,15 @@
   }
 
   render();
+
+  // On phones the charts wait above: scroll up to see them
+  if (matchMedia('(max-width: 720px)').matches) {
+    let touched = false;
+    ['touchstart', 'wheel', 'keydown', 'pointerdown'].forEach((t) => window.addEventListener(t, () => { touched = true; }, { once: true, passive: true }));
+    const toCalendar = () => { if (!touched) $('calPage').scrollIntoView({ behavior: 'instant' }); };
+    toCalendar();
+    // Fonts can change heights while loading
+    if (document.fonts) document.fonts.ready.then(() => requestAnimationFrame(toCalendar));
+    window.addEventListener('load', toCalendar);
+  }
 })();
