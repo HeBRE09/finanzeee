@@ -50,13 +50,28 @@
     </header>
 
     <section class="dash" id="dash" aria-label="Charts">
+      <div class="filter">
+        <div class="periods" id="periods" role="group" aria-label="Charts period">
+          <button type="button" data-period="day" aria-pressed="false">Day</button>
+          <button type="button" data-period="month" aria-pressed="true">Month</button>
+          <button type="button" data-period="m3" aria-pressed="false" aria-label="Last 3 months"><span class="long">Last 3 months</span><span class="short">3M</span></button>
+          <button type="button" data-period="m6" aria-pressed="false" aria-label="Last 6 months"><span class="long">Last 6 months</span><span class="short">6M</span></button>
+          <button type="button" data-period="m12" aria-pressed="false" aria-label="Last 12 months"><span class="long">Last 12 months</span><span class="short">12M</span></button>
+          <button type="button" data-period="custom" aria-pressed="false">Custom</button>
+        </div>
+        <label class="dates" id="dayBox" hidden>Date <input type="date" id="dayPick" min="2000-01-01" max="2099-12-31"></label>
+        <div class="dates" id="customBox" hidden>
+          <label>From <input type="date" id="customFrom" min="2000-01-01" max="2099-12-31"></label>
+          <label>To <input type="date" id="customTo" min="2000-01-01" max="2099-12-31"></label>
+        </div>
+      </div>
       <div class="card">
-        <h2>Where your income went</h2>
+        <div class="card-head"><h2>Where your income went</h2><span class="range-text" id="rangeText"></span></div>
         <div id="flow"></div>
       </div>
       <div class="card">
-        <div class="card-head"><h2>Spending vs last month</h2>
-          <div class="key" aria-hidden="true"><span><i style="background:var(--neg)"></i>This</span><span><i style="background:var(--muted)"></i>Last</span></div></div>
+        <div class="card-head"><h2 id="paceTitle">Spending vs last month</h2>
+          <div class="key" aria-hidden="true"><span><i style="background:var(--neg)"></i>Now</span><span><i style="background:var(--muted)"></i>Before</span></div></div>
         <p class="lead"><b id="paceTotal"></b> <span id="paceNote"></span></p>
         <div class="plot" id="pace"></div>
       </div>
@@ -65,7 +80,7 @@
         <div id="cats"></div>
       </div>
       <div class="card">
-        <div class="card-head"><h2>Last 6 months</h2>
+        <div class="card-head"><h2 id="barsTitle">By week</h2>
           <div class="key" aria-hidden="true"><span><i style="background:var(--pos)"></i>Income</span><span><i style="background:var(--neg)"></i>Expenses</span><span><i style="background:var(--inv)"></i>Invested</span></div></div>
         <div class="plot" id="months"></div>
       </div>
