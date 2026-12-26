@@ -180,6 +180,10 @@
       to = new Date(viewY, viewM + 1, 0);
     } else if (period === 'day') from = to = parseKey(dayPick);
     else [from, to] = [customFrom, customTo].sort().map(parseKey);
+    return makeRange(from, to, months);
+  }
+
+  function makeRange(from, to, months) {
     const days = Math.round((to - from) / 864e5) + 1;
     // Same point of the previous period: same date N months back, or the same number of days back
     const back = (d) => {
@@ -231,8 +235,7 @@
     return out;
   }
 
-  function renderPace(list, r) {
-    const box = $('pace'), note = $('paceNote');
+  function getPace(list, r) {
     const { days } = r;
     const dateAt = (d) => addDays(r.from, d - 1);
     const prevAt = (d) => r.back(dateAt(d));
@@ -244,17 +247,38 @@
     // A period in progress stops today; it never draws days that have not happened
     const upTo = today >= days ? days : Math.max(0, today, lastEntry);
 
-    $('paceTitle').textContent = `Spending vs ${r.prevName}`;
-    $('paceTotal').textContent = money.format(cur[upTo]);
-    if (!prevList.length) note.textContent = `No expenses in the ${r.prevName.replace('last', 'previous')}`;
-    else if (!upTo) note.textContent = `Previous: ${money.format(prev[days])}`;
+    let note;
+    if (!prevList.length) note = `No expenses in the ${r.prevName.replace('last', 'previous')}`;
+    else if (!upTo) note = `Previous: ${money.format(prev[days])}`;
     else {
       const diff = round2(cur[upTo] - prev[upTo]);
       const when = upTo < days ? ` by ${shortDate(dateAt(upTo))}` : '';
-      note.textContent = diff === 0 ? `Same as before${when}` : `${money.format(Math.abs(diff))} ${diff > 0 ? 'more' : 'less'}${when}`;
+      note = diff === 0 ? `Same as before${when}` : `${money.format(Math.abs(diff))} ${diff > 0 ? 'more' : 'less'}${when}`;
     }
+    return { cur, prev, upTo, note, hasPrev: prevList.length > 0, dateAt, prevAt };
+  }
+
+  function paceTicks(r) {
+    if (r.months === 1) return [1, 10, 20, r.days].map((d) => [d, d]);
+    const dateAt = (d) => addDays(r.from, d - 1);
+    if (!r.months) return [...new Set([1, Math.ceil(r.days / 2), r.days])].map((d) => [d, shortDate(dateAt(d))]);
+    const ticks = [];
+    for (let m = 0; m < r.months; m += Math.ceil(r.months / 6)) {
+      const d = new Date(r.from.getFullYear(), r.from.getMonth() + m, 1);
+      ticks.push([Math.round((d - r.from) / 864e5) + 1, MONTHS[d.getMonth()].slice(0, 3)]);
+    }
+    return ticks;
+  }
+
+  function renderPace(list, r) {
+    const box = $('pace');
+    const { days } = r;
+    const { cur, prev, upTo, note, hasPrev, dateAt, prevAt } = getPace(list, r);
+    $('paceTitle').textContent = `Spending vs ${r.prevName}`;
+    $('paceTotal').textContent = money.format(cur[upTo]);
+    $('paceNote').textContent = note;
     box.onpointermove = box.onpointerdown = box.onpointerleave = null;
-    if (!list.length && !prevList.length) { box.innerHTML = emptyMsg('No expenses yet.'); return; }
+    if (!list.length && !hasPrev) { box.innerHTML = emptyMsg('No expenses yet.'); return; }
     if (days === 1) {
       const top = Math.max(cur[1], prev[1]);
       box.innerHTML = '<ul class="cat-rows day-rows">' + [[shortDate(r.from), cur[1], '--neg'], [shortDate(prevAt(1)), prev[1], '--muted']].map(([name, v, color]) =>
@@ -268,19 +292,10 @@
     const x = (d) => L + (d - 1) / (days - 1) * (W - L - R);
     const y = (v) => H - B - v / max * (H - T - B);
     const path = (arr, n) => arr.slice(1, n + 1).map((v, i) => `${i ? 'L' : 'M'}${x(i + 1).toFixed(1)} ${y(v).toFixed(1)}`).join('');
-    let ticks;
-    if (r.months === 1) ticks = [1, 10, 20, days].map((d) => [d, d]);
-    else if (r.months) {
-      ticks = [];
-      for (let m = 0; m < r.months; m += r.months > 6 ? 2 : 1) {
-        const d = new Date(r.from.getFullYear(), r.from.getMonth() + m, 1);
-        ticks.push([dayOf(keyOf(d)), MONTHS[d.getMonth()].slice(0, 3)]);
-      }
-    } else ticks = [...new Set([1, Math.ceil(days / 2), days])].map((d) => [d, shortDate(dateAt(d))]);
-    box.innerHTML = `<svg width="${W}" height="${H}" role="img" aria-label="Expenses ${money.format(cur[upTo])}. ${esc(note.textContent)}">` +
+    box.innerHTML = `<svg width="${W}" height="${H}" role="img" aria-label="Expenses ${money.format(cur[upTo])}. ${esc(note)}">` +
       yAxis(max, y, L, W - R) +
-      ticks.map(([d, label]) => `<text x="${x(d)}" y="${H - 3}" text-anchor="${d === 1 ? 'start' : d === days ? 'end' : 'middle'}">${label}</text>`).join('') +
-      (prevList.length ? `<path d="${path(prev, days)}" class="ln prev"/>` : '') +
+      paceTicks(r).map(([d, label]) => `<text x="${x(d)}" y="${H - 3}" text-anchor="${d === 1 ? 'start' : d === days ? 'end' : 'middle'}">${label}</text>`).join('') +
+      (hasPrev ? `<path d="${path(prev, days)}" class="ln prev"/>` : '') +
       (upTo ? `<path d="${path(cur, upTo)}" class="ln cur"/><circle cx="${x(upTo)}" cy="${y(cur[upTo])}" r="4" class="end"/>` : '') +
       `<line class="cross" y1="${T}" y2="${H - B}" visibility="hidden"/></svg>`;
 
@@ -291,7 +306,7 @@
       cross.setAttribute('x1', x(d)); cross.setAttribute('x2', x(d)); cross.setAttribute('visibility', 'visible');
       const rows = [];
       if (d <= upTo) rows.push([`By ${shortDate(dateAt(d))}`, cur[d], '--neg']);
-      if (prevList.length) rows.push([`By ${shortDate(prevAt(d))}`, prev[d], '--muted']);
+      if (hasPrev) rows.push([`By ${shortDate(prevAt(d))}`, prev[d], '--muted']);
       showTip(ev, 'Total spent', rows);
     };
     box.onpointerleave = () => { cross.setAttribute('visibility', 'hidden'); hideTip(); };
@@ -302,16 +317,22 @@
       `<line class="gridl" x1="${x1}" x2="${x2}" y1="${y(v)}" y2="${y(v)}"/><text x="${x1 - 6}" y="${y(v) + 3.5}" text-anchor="end">${axisMoney(v)}</text>`).join('');
   }
 
+  function categoryTotals(list) {
+    const sums = {};
+    for (const e of list) {
+      const name = catKey(e.cat) || 'NO CATEGORY';
+      const c = sums[name] ||= { name, total: 0, count: 0 };
+      c.total += e.amount;
+      c.count++;
+    }
+    return Object.values(sums).sort((a, b) => b.total - a.total);
+  }
+
   function renderCats(list) {
     const box = $('cats');
     if (!list.length) { box.innerHTML = emptyMsg('No expenses in this period.'); return; }
-    const sums = {};
-    for (const e of list) {
-      const c = catKey(e.cat) || 'NO CATEGORY';
-      sums[c] = (sums[c] || 0) + e.amount;
-    }
     const total = sumFor(list).out;
-    const sorted = Object.entries(sums).sort((a, b) => b[1] - a[1]);
+    const sorted = categoryTotals(list).map((c) => [c.name, c.total]);
     const rows = sorted.length > 5 ? sorted.slice(0, 4) : sorted;
     if (sorted.length > 5) rows.push([`${sorted.length - 4} others`, sorted.slice(4).reduce((n, r) => n + r[1], 0)]);
     const max = Math.max(...rows.map((r) => r[1]));
@@ -662,6 +683,303 @@
     reader.readAsText(file);
   }
 
+  // ---------- PDF report ----------
+  // Character widths of the standard PDF fonts (codes 32 to 126), in thousandths of the font size
+  const PDF_W = [
+    '278 278 355 556 556 889 667 191 333 333 389 584 278 333 278 278 556 556 556 556 556 556 556 556 556 556 278 278 584 584 584 556 1015 667 667 722 722 667 611 778 722 278 500 667 556 833 722 778 667 778 722 667 611 722 667 944 667 667 611 278 278 278 469 556 333 556 556 500 556 556 278 556 556 222 222 500 222 833 556 556 556 556 333 500 278 556 500 722 500 500 500 334 260 334 584',
+    '278 333 474 556 556 889 722 238 333 333 389 584 278 333 278 278 556 556 556 556 556 556 556 556 556 556 333 333 584 584 584 611 975 722 722 722 722 667 611 778 722 278 556 722 611 833 722 778 667 778 722 667 611 722 667 944 667 667 611 333 278 333 584 556 333 556 611 556 611 556 333 611 611 278 278 556 278 889 611 611 611 611 389 556 333 611 556 778 556 556 500 389 280 389 584'
+  ].map((s) => s.split(' ').map(Number));
+  const PDF_CHARS = { '–': '\x96', '—': '\x97', '‘': '\x91', '’': '\x92', '“': '\x93', '”': '\x94', '•': '\x95', '…': '\x85', '€': '\x80', '−': '-' };
+  const PDF_COLOR = { text: '#11161C', muted: '#5B6672', line: '#D9DBE3', soft: '#F2F3F7', in: '#008A1A', out: '#E8002A', inv: '#0077C2', accent: '#B8F25B' };
+
+  // Everything is uppercase like the app; characters the PDF fonts do not have (emoji) are left out
+  const pdfText = (s) => [...String(s).normalize('NFC').toUpperCase()]
+    .map((c) => PDF_CHARS[c] || (/[\x20-\x7e\x80\x85\x91-\x97\xa1-\xff]/.test(c) ? c : /\s/.test(c) ? ' ' : '')).join('').trim();
+  function pdfWidth(s, size, bold) {
+    let w = 0;
+    for (const c of s) {
+      const base = c.normalize('NFD').charCodeAt(0);
+      w += PDF_W[bold ? 1 : 0][base - 32] || 600;
+    }
+    return w * size / 1000;
+  }
+  function pdfWrap(raw, size, bold, width) {
+    const lines = [];
+    let line = '';
+    for (let word of pdfText(raw).split(/ +/)) {
+      if (line && pdfWidth(`${line} ${word}`, size, bold) <= width) { line += ` ${word}`; continue; }
+      if (line) lines.push(line);
+      while (pdfWidth(word, size, bold) > width) {
+        let n = word.length - 1;
+        while (n > 1 && pdfWidth(word.slice(0, n), size, bold) > width) n--;
+        lines.push(word.slice(0, n));
+        word = word.slice(n);
+      }
+      line = word;
+    }
+    if (line || !lines.length) lines.push(line || '-');
+    return lines;
+  }
+
+  // Small PDF writer: Letter pages, coordinates in points from the top left corner
+  function pdfDoc() {
+    const H = 792, pages = [];
+    let ops;
+    const n = (v) => +v.toFixed(2);
+    const rgb = (hex) => [1, 3, 5].map((i) => n(parseInt(hex.slice(i, i + 2), 16) / 255)).join(' ');
+    const doc = {
+      pages,
+      page() { ops = []; pages.push(ops); },
+      on(i) { ops = pages[i]; },
+      rect(x, y, w, h, color) { ops.push(`${rgb(color)} rg ${n(x)} ${n(H - y - h)} ${n(w)} ${n(h)} re f`); },
+      box(x, y, w, h) { ops.push(`${rgb(PDF_COLOR.line)} RG 0.8 w ${n(x)} ${n(H - y - h)} ${n(w)} ${n(h)} re S`); },
+      path(points, color, width) {
+        ops.push(`${rgb(color)} RG ${width} w 1 J 1 j ${points.map(([x, y], i) => `${n(x)} ${n(H - y)} ${i ? 'l' : 'm'}`).join(' ')} S`);
+      },
+      text(x, y, raw, { size = 9, bold = false, color = PDF_COLOR.text, align = 'left', fit = 0 } = {}) {
+        const s = pdfText(raw);
+        let w = pdfWidth(s, size, bold);
+        if (fit && w > fit) { size *= fit / w; w = fit; }
+        const left = align === 'right' ? x - w : align === 'center' ? x - w / 2 : x;
+        ops.push(`BT ${rgb(color)} rg /F${bold ? 2 : 1} ${n(size)} Tf ${n(left)} ${n(H - y)} Td (${s.replace(/[\\()]/g, '\\$&')}) Tj ET`);
+        return w;
+      },
+      blob(title) {
+        const objs = ['<< /Type /Catalog /Pages 2 0 R >>',
+          `<< /Type /Pages /Count ${pages.length} /Kids [${pages.map((_, i) => `${6 + i * 2} 0 R`).join(' ')}] >>`,
+          '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>',
+          '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>',
+          `<< /Title (${title}) /Creator (Finanzeee) >>`];
+        pages.forEach((p, i) => {
+          const body = p.join('\n');
+          objs.push(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 ${H}] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents ${7 + i * 2} 0 R >>`,
+            `<< /Length ${body.length} >>\nstream\n${body}\nendstream`);
+        });
+        let out = '%PDF-1.4\n%\xe2\xe3\xcf\xd3\n';
+        const at = objs.map((o, i) => { const pos = out.length; out += `${i + 1} 0 obj\n${o}\nendobj\n`; return pos; });
+        const xref = out.length;
+        out += `xref\n0 ${objs.length + 1}\n0000000000 65535 f \n${at.map((p) => `${String(p).padStart(10, '0')} 00000 n \n`).join('')}` +
+          `trailer\n<< /Size ${objs.length + 1} /Root 1 0 R /Info 5 0 R >>\nstartxref\n${xref}\n%%EOF`;
+        return new Blob([Uint8Array.from(out, (c) => c.charCodeAt(0))], { type: 'application/pdf' });
+      }
+    };
+    return doc;
+  }
+
+  function buildReport(fromKey, toKey) {
+    const from = parseKey(fromKey), to = parseKey(toKey);
+    // Whole calendar months are compared with the same number of months before
+    const whole = from.getDate() === 1 && to.getDate() === lastDay(to.getFullYear(), to.getMonth());
+    const r = makeRange(from, to, whole ? (to.getFullYear() - from.getFullYear()) * 12 + to.getMonth() - from.getMonth() + 1 : 0);
+    const list = between(from, to).sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : (a.createdAt || 0) - (b.createdAt || 0));
+    const sums = sumFor(list), spent = list.filter((e) => e.type === 'out');
+    const signed = (v) => (v < 0 ? '-' : '') + money.format(Math.abs(v));
+    const { unit, list: buckets } = getBuckets(r);
+    const C = PDF_COLOR, X = 40, W = 532, R = X + W, doc = pdfDoc();
+    const small = { size: 7.5, color: C.muted };
+    const card = (x, y, w, h, title) => { doc.box(x, y, w, h); doc.text(x + 12, y + 18, title, { size: 9, bold: true }); };
+    const key = (x, y, items) => { // drawn from right to left
+      for (const [label, color] of [...items].reverse()) {
+        x -= doc.text(x, y, label, { ...small, align: 'right' }) + 9;
+        doc.rect(x, y - 5.5, 6, 6, color);
+        x -= 10;
+      }
+    };
+    const axis = (max, y, x1, x2) => [0, max / 2, max].forEach((v) => {
+      doc.path([[x1, y(v)], [x2, y(v)]], C.line, .6);
+      doc.text(x1 - 5, y(v) + 2.5, axisMoney(v), { ...small, align: 'right' });
+    });
+
+    // Page 1: totals and charts
+    doc.page();
+    doc.rect(X, 34, 28, 28, C.accent);
+    doc.path([[X + 6, 54], [X + 12, 47], [X + 16, 50.5], [X + 23, 41]], '#0B0F14', 2.4);
+    doc.text(X + 38, 55, 'Finanzeee', { size: 18, bold: true });
+    doc.text(R, 45, 'Financial report', { size: 9, color: C.muted, align: 'right' });
+    doc.text(R, 60, spanText(from, to), { size: 12, bold: true, align: 'right' });
+
+    [['Income', sums.inc, C.in], ['Expenses', sums.out, C.out], ['Invested', sums.inv, C.inv], ['Balance', sums.net, sums.net < 0 ? C.out : sums.net > 0 ? C.in : C.text]].forEach(([label, v, color], i) => {
+      const w = 125.5, x = X + i * (w + 10);
+      doc.box(x, 78, w, 50);
+      doc.text(x + 11, 95, label, { size: 8, color: C.muted });
+      doc.text(x + 11, 116, signed(v), { size: 15, bold: true, color, fit: w - 22 });
+    });
+
+    card(X, 140, W, 88, 'Where your income went');
+    if (!sums.inc) doc.text(X + W / 2, 190, 'No income in this period', { ...small, align: 'center' });
+    else {
+      const parts = [['Spent', sums.out, C.out], ['Invested', sums.inv, C.inv]];
+      if (sums.net >= 0) parts.push(['Left', sums.net, C.in]);
+      const shown = parts.filter((p) => p[1] > 0), total = shown.reduce((t, p) => t + p[1], 0);
+      let x = X + 12;
+      for (const p of shown) {
+        const w = p[1] / total * (W - 24 - 2 * (shown.length - 1));
+        doc.rect(x, 168, w, 16, p[2]);
+        x += w + 2;
+      }
+      if (sums.net < 0) parts.push(['Over income', -sums.net, null]);
+      parts.forEach((p, i) => {
+        const px = X + 12 + i * 170;
+        if (p[2]) doc.rect(px, 197, 6, 6, p[2]);
+        doc.text(px + (p[2] ? 10 : 0), 202.5, `${p[0]}  ${pct(p[1], sums.inc)}`, small);
+        doc.text(px, 217, money.format(p[1]), { size: 11, bold: true });
+      });
+    }
+
+    const pace = getPace(spent, r);
+    const prevName = r.prevName.replace('last', 'previous');
+    card(X, 240, W, 196, `Spending vs ${prevName}`);
+    key(R - 12, 258, [['This period', C.out], ['Previous', C.muted]]);
+    const lead = doc.text(X + 12, 278, money.format(pace.cur[pace.upTo]), { size: 13, bold: true });
+    doc.text(X + 20 + lead, 278, pace.note, small);
+    const noSpending = !spent.length && !pace.hasPrev;
+    if (noSpending) doc.text(X + W / 2, 350, 'No expenses in this period', { ...small, align: 'center' });
+    else if (r.days === 1) {
+      const top = Math.max(pace.cur[1], pace.prev[1]);
+      [[from, pace.cur[1], C.out], [r.back(from), pace.prev[1], C.muted]].forEach(([d, v, color], i) => {
+        doc.text(X + 12, 325 + i * 36, shortDate(d), { size: 9 });
+        doc.rect(X + 70, 316 + i * 36, Math.max(1, v / top * 340), 12, color);
+        doc.text(R - 12, 325 + i * 36, money.format(v), { size: 9, bold: true, align: 'right' });
+      });
+    } else {
+      const x1 = X + 48, x2 = R - 14, max = niceMax(Math.max(pace.cur[pace.upTo], pace.prev[r.days]));
+      const x = (d) => x1 + (d - 1) / (r.days - 1) * (x2 - x1), y = (v) => 414 - v / max * 118;
+      axis(max, y, x1, x2);
+      paceTicks(r).forEach(([d, label]) => doc.text(x(d), 427, label, { ...small, align: d === 1 ? 'left' : d === r.days ? 'right' : 'center' }));
+      // Flat stretches need only their two ends
+      const points = (arr, end) => arr.map((v, d) => [d, v]).filter(([d, v]) => d >= 1 && d <= end && (d === 1 || d === end || v !== arr[d - 1] || v !== arr[d + 1])).map(([d, v]) => [x(d), y(v)]);
+      if (pace.hasPrev) doc.path(points(pace.prev, r.days), C.muted, 1);
+      if (pace.upTo) {
+        const cur = points(pace.cur, pace.upTo), [ex, ey] = cur[cur.length - 1];
+        doc.path(cur.length > 1 ? cur : [cur[0], cur[0]], C.out, 1.8);
+        doc.path([[ex, ey], [ex, ey]], C.out, 6);
+      }
+    }
+
+    const cw = 261, cy = 448, ch = 296;
+    card(X, cy, cw, ch, 'Expenses by category');
+    const cats = categoryTotals(spent);
+    if (!cats.length) doc.text(X + cw / 2, cy + 150, 'No expenses in this period', { ...small, align: 'center' });
+    const rows = cats.length > 9 ? [...cats.slice(0, 8), { name: `${cats.length - 8} others`, total: cats.slice(8).reduce((t, c) => t + c.total, 0) }] : cats;
+    const catTop = Math.max(...rows.map((c) => c.total));
+    rows.forEach((c, i) => {
+      const y = cy + 40 + i * 28.5;
+      const w = doc.text(X + cw - 12, y, `${money.format(c.total)}  ${pct(c.total, sums.out)}`, { size: 8, bold: true, align: 'right' });
+      doc.text(X + 12, y, pdfWrap(c.name, 8, false, cw - 34 - w)[0], { size: 8 });
+      doc.rect(X + 12, y + 4, Math.max(1, c.total / catTop * (cw - 24)), 7, C.out);
+    });
+
+    const bx = X + cw + 10;
+    card(bx, cy, cw, ch, r.days === 1 ? 'Day totals' : `By ${unit}`);
+    key(R - 12, cy + 18, [['Income', C.in], ['Expenses', C.out], ['Invested', C.inv]]);
+    const barTop = Math.max(...buckets.flatMap((b) => [b.inc, b.out, b.inv]));
+    if (!barTop) doc.text(bx + cw / 2, cy + 150, 'No transactions in this period', { ...small, align: 'center' });
+    else {
+      const x1 = bx + 44, x2 = R - 12, max = niceMax(barTop), gw = (x2 - x1) / buckets.length;
+      const bw = Math.min(16, gw * .8 / 3 - 1), y = (v) => cy + ch - 28 - v / max * (ch - 72);
+      axis(max, y, x1, x2);
+      buckets.forEach((b, i) => {
+        const x0 = x1 + gw * i + (gw - bw * 3 - 2) / 2;
+        [[b.inc, C.in], [b.out, C.out], [b.inv, C.inv]].forEach(([v, color], j) => { if (v) doc.rect(x0 + j * (bw + 1), y(v), bw, y(0) - y(v), color); });
+        doc.text(x1 + gw * (i + .5), cy + ch - 15, unit === 'month' && gw < 22 ? b.label[0] : b.label, { ...small, align: 'center', fit: gw });
+      });
+    }
+
+    // Next pages: tables. A table that does not fit goes on in the next page with its headings
+    let y = 0;
+    const nextPage = () => { doc.page(); y = 48; };
+    const table = (title, cols, body, total) => {
+      const heads = (more) => {
+        doc.text(X, y + 10, title + (more ? ' (continued)' : ''), { size: 11, bold: true });
+        y += 20;
+        doc.rect(X, y, W, 18, C.soft);
+        let x = X;
+        for (const c of cols) { doc.text(c.right ? x + c.w - 8 : x + 8, y + 12, c.label, { size: 7.5, bold: true, color: C.muted, align: c.right ? 'right' : 'left' }); x += c.w; }
+        y += 18;
+      };
+      if (y + 80 > 744) nextPage();
+      heads(false);
+      const row = (values, isTotal) => {
+        const cells = values.map((v) => typeof v === 'string' ? { t: v } : v);
+        const lines = cells.map((c, i) => pdfWrap(c.t, 8.5, isTotal || !!c.bold, cols[i].w - 16));
+        const h = Math.max(...lines.map((l) => l.length)) * 11 + 7;
+        if (y + h > 744) { nextPage(); heads(true); }
+        let x = X;
+        lines.forEach((l, i) => {
+          l.forEach((s, j) => doc.text(cols[i].right ? x + cols[i].w - 8 : x + 8, y + 12 + j * 11, s, { size: 8.5, bold: isTotal || !!cells[i].bold, color: cells[i].color || C.text, align: cols[i].right ? 'right' : 'left', fit: cols[i].w - 12 }));
+          x += cols[i].w;
+        });
+        y += h;
+        doc.path([[X, y], [R, y]], isTotal ? C.text : C.line, .6);
+      };
+      body.forEach((cells) => row(cells, false));
+      if (total) row(total, true);
+      y += 24;
+    };
+
+    nextPage();
+    const amount = (v, color) => ({ t: money.format(v), color: v ? color : C.muted });
+    const totalsRow = (s) => [amount(s.inc, C.in), amount(s.out, C.out), amount(s.inv, C.inv), { t: signed(s.net), color: s.net < 0 ? C.out : C.text, bold: true }];
+    if (r.days > 1) {
+      table(`Summary by ${unit}`, [{ label: 'Period', w: 172 }, ...['Income', 'Expenses', 'Invested', 'Balance'].map((label) => ({ label, w: 90, right: true }))],
+        buckets.map((b) => [b.name, ...totalsRow(b)]), ['Total', ...totalsRow(sums)]);
+    }
+    for (const type of ['in', 'out', 'inv']) {
+      const mine = list.filter((e) => e.type === type);
+      if (!mine.length) continue;
+      const sum = mine.reduce((t, e) => t + e.amount, 0), color = C[type];
+      table({ in: 'Income by category', out: 'Expenses by category', inv: 'Investments by category' }[type],
+        [{ label: 'Category', w: 252 }, { label: 'Transactions', w: 100, right: true }, { label: 'Share', w: 70, right: true }, { label: 'Total', w: 110, right: true }],
+        categoryTotals(mine).map((c) => [c.name, String(c.count), pct(c.total, sum), { t: money.format(c.total), color }]),
+        ['Total', String(mine.length), '100%', { t: money.format(sum), color }]);
+    }
+    table('All transactions', [{ label: 'Date', w: 82 }, { label: 'Type', w: 78 }, { label: 'Category', w: 130 }, { label: 'Comment', w: 148 }, { label: 'Amount', w: 94, right: true }],
+      list.map((e) => { const d = parseKey(e.date); return [spanText(d, d), { t: TYPES[e.type].name, color: C[e.type] }, catKey(e.cat) || '-', e.note || '-', { t: money.format(e.amount), color: C[e.type], bold: true }]; }));
+
+    const today = new Date();
+    doc.pages.forEach((_, i) => {
+      doc.on(i);
+      doc.text(X, 768, `Created ${spanText(today, today)}`, small);
+      doc.text(R, 768, `Page ${i + 1} of ${doc.pages.length}`, { ...small, align: 'right' });
+    });
+    return doc.blob(`Finanzeee report ${fromKey} to ${toKey}`);
+  }
+
+  const pdfDates = () => [$('pdfFrom').value, $('pdfTo').value].sort();
+  function checkPdfDates() {
+    const [a, b] = pdfDates();
+    const valid = [a, b].every((k) => /^20\d\d-/.test(k));
+    const count = valid ? between(parseKey(a), parseKey(b)).length : 0;
+    $('pdfInfo').textContent = !valid ? 'Choose both dates' : !count ? 'No transactions on these dates' : `${count} ${count === 1 ? 'transaction' : 'transactions'}`;
+    $('pdfCreate').disabled = !count;
+  }
+  function openPdfDialog() {
+    const t = new Date(), current = viewY === t.getFullYear() && viewM === t.getMonth();
+    $('pdfFrom').value = keyOf(new Date(viewY, viewM, 1));
+    $('pdfTo').value = keyOf(current ? t : new Date(viewY, viewM + 1, 0));
+    checkPdfDates();
+    $('pdfDialog').showModal();
+  }
+  async function exportPdf(ev) {
+    ev.preventDefault();
+    const [a, b] = pdfDates();
+    let file;
+    try { file = new File([buildReport(a, b)], `finanzeee-report-${a}-to-${b}.pdf`, { type: 'application/pdf' }); }
+    catch (err) { console.error(err); $('pdfInfo').textContent = 'Could not create the PDF'; return; }
+    // Phones: the share sheet offers save, print or send. Computers: a normal download
+    if (matchMedia('(pointer: coarse)').matches && navigator.canShare && navigator.canShare({ files: [file] })) {
+      try { await navigator.share({ files: [file] }); $('pdfDialog').close(); return; }
+      catch (err) { if (err.name === 'AbortError') return; }
+    }
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(file);
+    link.download = file.name;
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 60000);
+    $('pdfDialog').close();
+    toast('PDF created');
+  }
+
   // ---------- Theme ----------
   function setTheme(theme) {
     const light = theme === 'light';
@@ -704,6 +1022,10 @@
   document.addEventListener('click', (e) => {
     if (!menuList.hidden && !menuList.contains(e.target)) { menuList.hidden = true; menuBtn.setAttribute('aria-expanded', 'false'); }
   });
+  $('pdfBtn').addEventListener('click', () => { menuList.hidden = true; menuBtn.setAttribute('aria-expanded', 'false'); openPdfDialog(); });
+  $('pdfForm').addEventListener('submit', exportPdf);
+  $('pdfCancel').addEventListener('click', () => $('pdfDialog').close());
+  ['pdfFrom', 'pdfTo'].forEach((id) => $(id).addEventListener('change', checkPdfDates));
   $('exportBtn').addEventListener('click', () => { menuList.hidden = true; exportData(); });
   $('importInput').addEventListener('change', (e) => {
     menuList.hidden = true;

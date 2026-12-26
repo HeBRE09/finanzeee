@@ -42,6 +42,7 @@
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="5" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="12" cy="19" r="1"/></svg>
         </button>
         <div class="menu-list" id="menuList" hidden>
+          <button id="pdfBtn">Export PDF</button>
           <button id="exportBtn">Export backup</button>
           <label class="file-btn">Import backup<input type="file" id="importInput" accept="application/json" hidden></label>
         </div>
@@ -158,6 +159,19 @@
     <ul class="entries" id="entries"></ul>
   </aside>
 
+  <dialog class="pdf-dialog" id="pdfDialog" aria-labelledby="pdfTitle">
+    <form id="pdfForm">
+      <h2 id="pdfTitle">Export PDF</h2>
+      <p class="muted">Choose the dates for your report</p>
+      <label class="field"><span>From</span><input type="date" id="pdfFrom" min="2000-01-01" max="2099-12-31" required></label>
+      <label class="field"><span>To</span><input type="date" id="pdfTo" min="2000-01-01" max="2099-12-31" required></label>
+      <p class="muted" id="pdfInfo" role="status"></p>
+      <div class="form-actions">
+        <button type="button" class="ghost-btn" id="pdfCancel">Cancel</button>
+        <button type="submit" class="primary-btn" id="pdfCreate">Create PDF</button>
+      </div>
+    </form>
+  </dialog>
   <div class="tip" id="tip" hidden></div>
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
