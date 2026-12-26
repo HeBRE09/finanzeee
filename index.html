@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="es">
+<html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -20,35 +20,35 @@
         <span>Finanzeee</span>
       </div>
       <div class="month-nav">
-        <button class="icon-btn" id="prev" aria-label="Mes anterior">
+        <button class="icon-btn" id="prev" aria-label="Previous month">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>
         </button>
         <h1 id="monthTitle">—</h1>
-        <button class="icon-btn" id="next" aria-label="Mes siguiente">
+        <button class="icon-btn" id="next" aria-label="Next month">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
         </button>
-        <button class="ghost-btn" id="today">Hoy</button>
+        <button class="ghost-btn" id="today">Today</button>
       </div>
       <div class="menu">
-        <button class="icon-btn" id="menuBtn" aria-label="Menú" aria-haspopup="true" aria-expanded="false">
+        <button class="icon-btn" id="menuBtn" aria-label="Menu" aria-haspopup="true" aria-expanded="false">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="5" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="12" cy="19" r="1"/></svg>
         </button>
         <div class="menu-list" id="menuList" hidden>
-          <button id="exportBtn">Exportar respaldo</button>
-          <label class="file-btn">Importar respaldo<input type="file" id="importInput" accept="application/json" hidden></label>
+          <button id="exportBtn">Export backup</button>
+          <label class="file-btn">Import backup<input type="file" id="importInput" accept="application/json" hidden></label>
         </div>
       </div>
     </header>
 
-    <section class="totals" aria-label="Totales del mes">
-      <div class="stat"><p>Ingresos</p><strong id="tIn" class="pos">$0.00</strong></div>
-      <div class="stat"><p>Gastos</p><strong id="tOut" class="neg">$0.00</strong></div>
+    <section class="totals" aria-label="Month totals">
+      <div class="stat"><p>Income</p><strong id="tIn" class="pos">$0.00</strong></div>
+      <div class="stat"><p>Expenses</p><strong id="tOut" class="neg">$0.00</strong></div>
       <div class="stat"><p>Balance</p><strong id="tNet">$0.00</strong></div>
     </section>
 
-    <section class="calendar" aria-label="Calendario">
+    <section class="calendar" aria-label="Calendar">
       <div class="weekdays" aria-hidden="true">
-        <span>Lun</span><span>Mar</span><span>Mié</span><span>Jue</span><span>Vie</span><span>Sáb</span><span>Dom</span>
+        <span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span><span>Sun</span>
       </div>
       <div class="grid" id="grid"></div>
     </section>
@@ -62,7 +62,7 @@
         <p class="muted" id="sheetSub">—</p>
         <h2 id="sheetTitle">—</h2>
       </div>
-      <button class="icon-btn" id="closeSheet" aria-label="Cerrar">
+      <button class="icon-btn" id="closeSheet" aria-label="Close">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
       </button>
     </div>
@@ -70,35 +70,35 @@
     <div class="day-sum" id="daySum"></div>
 
     <form id="entryForm" autocomplete="off">
-      <div class="seg" role="radiogroup" aria-label="Tipo">
+      <div class="seg" role="radiogroup" aria-label="Type">
         <input type="radio" name="type" id="typeOut" value="out" checked>
-        <label for="typeOut">Gasto</label>
+        <label for="typeOut">Expense</label>
         <input type="radio" name="type" id="typeIn" value="in">
-        <label for="typeIn">Ingreso</label>
+        <label for="typeIn">Income</label>
       </div>
 
       <label class="field amount-field">
-        <span>Monto</span>
+        <span>Amount</span>
         <div class="amount-wrap"><b>$</b><input id="amount" inputmode="decimal" placeholder="0.00" required></div>
       </label>
 
       <label class="field">
-        <span>Categoría (opcional)</span>
+        <span>Category (optional)</span>
         <select id="cat"></select>
       </label>
 
       <label class="field">
-        <span>Nota (opcional)</span>
-        <input id="note" maxlength="80" placeholder="Ej. supermercado">
+        <span>Note (optional)</span>
+        <input id="note" maxlength="80" placeholder="E.g. groceries">
       </label>
 
       <div class="form-actions">
-        <button type="button" class="ghost-btn" id="cancelEdit" hidden>Cancelar</button>
-        <button type="submit" class="primary-btn" id="saveBtn">Agregar</button>
+        <button type="button" class="ghost-btn" id="cancelEdit" hidden>Cancel</button>
+        <button type="submit" class="primary-btn" id="saveBtn">Add</button>
       </div>
     </form>
 
-    <h3 class="list-title">Movimientos del día</h3>
+    <h3 class="list-title">Day's transactions</h3>
     <ul class="entries" id="entries"></ul>
   </aside>
 

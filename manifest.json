@@ -1,7 +1,7 @@
 {
   "name": "Finanzeee",
   "short_name": "Finanzeee",
-  "description": "Tu calendario de finanzas personales",
+  "description": "Your personal finance calendar",
   "start_url": "./index.html",
   "display": "standalone",
   "background_color": "#0B0F14",

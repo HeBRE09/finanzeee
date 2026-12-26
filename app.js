@@ -2,15 +2,22 @@
   'use strict';
 
   const STORE_KEY = 'finanzeee.entries.v1';
-  const MONTHS = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
-  const WEEKDAYS = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
+  const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+  const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
   const CATS = {
-    out: ['Comida', 'Vivienda', 'Transporte', 'Servicios', 'Salud', 'Entretenimiento', 'Compras', 'Suscripciones', 'Deudas', 'Educación', 'Otros'],
-    in: ['Salario', 'Negocio', 'Freelance', 'Regalo', 'Reembolso', 'Inversiones', 'Otros']
+    out: ['Food', 'Housing', 'Transportation', 'Utilities', 'Health', 'Entertainment', 'Shopping', 'Subscriptions', 'Debt', 'Education', 'Other'],
+    in: ['Salary', 'Business', 'Freelance', 'Gift', 'Refund', 'Investments', 'Other']
   };
+  // Entries saved before the English version keep their Spanish category; translate on display only
+  const OLD_CATS = {
+    Comida: 'Food', Vivienda: 'Housing', Transporte: 'Transportation', Servicios: 'Utilities', Salud: 'Health',
+    Entretenimiento: 'Entertainment', Compras: 'Shopping', Suscripciones: 'Subscriptions', Deudas: 'Debt', 'Educación': 'Education',
+    Salario: 'Salary', Negocio: 'Business', Regalo: 'Gift', Reembolso: 'Refund', Inversiones: 'Investments', Otros: 'Other'
+  };
+  const catName = (c) => OLD_CATS[c] || c;
 
   const $ = (id) => document.getElementById(id);
-  const money = new Intl.NumberFormat('es-US', { style: 'currency', currency: 'USD' });
+  const money = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' });
   const compact = (n) => {
     const a = Math.abs(n);
     if (a >= 1e6) return '$' + (a / 1e6).toFixed(1) + 'M';
@@ -88,11 +95,11 @@
       if (list.length) btn.classList.add('has');
       btn.dataset.key = k;
 
-      let label = `${d.getDate()} de ${MONTHS[d.getMonth()]}`;
+      let label = `${MONTHS[d.getMonth()]} ${d.getDate()}`;
       let html = `<span class="num">${d.getDate()}</span>`;
-      if (s.inc) { html += `<span class="line pos">+${compact(s.inc)}</span>`; label += `, ingresos ${money.format(s.inc)}`; }
-      if (s.out) { html += `<span class="line neg">−${compact(s.out)}</span>`; label += `, gastos ${money.format(s.out)}`; }
-      if (list.length > 1) html += `<span class="net">${list.length} movimientos</span>`;
+      if (s.inc) { html += `<span class="line pos">${compact(s.inc)}</span>`; label += `, income ${money.format(s.inc)}`; }
+      if (s.out) { html += `<span class="line neg">${compact(s.out)}</span>`; label += `, expenses ${money.format(s.out)}`; }
+      if (list.length > 1) html += `<span class="net">${list.length} transactions</span>`;
       btn.innerHTML = html;
       btn.setAttribute('aria-label', label);
       btn.addEventListener('click', () => openDay(k, btn));
@@ -115,7 +122,7 @@
     lastFocus = fromEl || document.activeElement;
     const d = parseKey(k);
     $('sheetSub').textContent = `${WEEKDAYS[d.getDay()]}`;
-    $('sheetTitle').textContent = `${d.getDate()} de ${MONTHS[d.getMonth()]} ${d.getFullYear()}`;
+    $('sheetTitle').textContent = `${MONTHS[d.getMonth()]} ${d.getDate()}, ${d.getFullYear()}`;
     resetForm();
     renderDay();
     $('overlay').hidden = false;
@@ -135,28 +142,29 @@
     const list = entries.filter((e) => e.date === selectedKey);
     const s = sumFor(list);
     $('daySum').innerHTML =
-      `<div><p>Ingresos</p><b class="pos">${money.format(s.inc)}</b></div>` +
-      `<div><p>Gastos</p><b class="neg">${money.format(s.out)}</b></div>` +
-      `<div><p>Neto</p><b class="${s.net > 0 ? 'pos' : s.net < 0 ? 'neg' : ''}">${s.net < 0 ? '−' : ''}${money.format(Math.abs(s.net))}</b></div>`;
+      `<div><p>Income</p><b class="pos">${money.format(s.inc)}</b></div>` +
+      `<div><p>Expenses</p><b class="neg">${money.format(s.out)}</b></div>` +
+      `<div><p>Net</p><b class="${s.net > 0 ? 'pos' : s.net < 0 ? 'neg' : ''}">${money.format(Math.abs(s.net))}</b></div>`;
 
     const ul = $('entries');
     ul.innerHTML = '';
     if (!list.length) {
-      ul.innerHTML = '<li class="empty">Aún no hay movimientos este día.</li>';
+      ul.innerHTML = '<li class="empty">No transactions on this day yet.</li>';
       return;
     }
     for (const e of list) {
       const li = document.createElement('li');
       li.className = 'entry';
-      const title = e.note || e.cat || (e.type === 'in' ? 'Ingreso' : 'Gasto');
-      const sub = [e.type === 'in' ? 'Ingreso' : 'Gasto', e.note && e.cat ? e.cat : ''].filter(Boolean).join(' · ');
+      const cat = catName(e.cat);
+      const title = e.note || cat || (e.type === 'in' ? 'Income' : 'Expense');
+      const sub = [e.type === 'in' ? 'Income' : 'Expense', e.note && cat ? cat : ''].filter(Boolean).join(' · ');
       li.innerHTML = `
         <span class="dot" style="background:${e.type === 'in' ? 'var(--pos)' : 'var(--neg)'}"></span>
         <div class="info"><p></p><small></small></div>
-        <span class="amt ${e.type === 'in' ? 'pos' : 'neg'}">${e.type === 'in' ? '+' : '−'}${money.format(e.amount)}</span>
+        <span class="amt ${e.type === 'in' ? 'pos' : 'neg'}">${money.format(e.amount)}</span>
         <div class="acts">
-          <button type="button" data-act="edit" aria-label="Editar"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 013 3L7 19l-4 1 1-4z"/></svg></button>
-          <button type="button" data-act="del" aria-label="Borrar"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6"/></svg></button>
+          <button type="button" data-act="edit" aria-label="Edit"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 013 3L7 19l-4 1 1-4z"/></svg></button>
+          <button type="button" data-act="del" aria-label="Delete"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6"/></svg></button>
         </div>`;
       li.querySelector('.info p').textContent = title;
       li.querySelector('.info small').textContent = sub;
@@ -168,7 +176,7 @@
 
   function fillCats(type, selected = '') {
     const sel = $('cat');
-    sel.innerHTML = '<option value="">Sin categoría</option>' +
+    sel.innerHTML = '<option value="">No category</option>' +
       CATS[type].map((c) => `<option${c === selected ? ' selected' : ''}>${c}</option>`).join('');
   }
 
@@ -179,7 +187,7 @@
     $('entryForm').reset();
     $('typeOut').checked = true;
     fillCats('out');
-    $('saveBtn').textContent = 'Agregar';
+    $('saveBtn').textContent = 'Add';
     $('cancelEdit').hidden = true;
   }
 
@@ -188,10 +196,10 @@
     if (!e) return;
     editingId = id;
     (e.type === 'in' ? $('typeIn') : $('typeOut')).checked = true;
-    fillCats(e.type, e.cat);
+    fillCats(e.type, catName(e.cat));
     $('amount').value = String(e.amount);
     $('note').value = e.note || '';
-    $('saveBtn').textContent = 'Guardar cambios';
+    $('saveBtn').textContent = 'Save changes';
     $('cancelEdit').hidden = false;
     $('amount').focus();
   }
@@ -211,16 +219,16 @@
   function onSubmit(ev) {
     ev.preventDefault();
     const amount = parseAmount($('amount').value);
-    if (!(amount > 0)) { toast('Escribe un monto válido'); $('amount').focus(); return; }
+    if (!(amount > 0)) { toast('Enter a valid amount'); $('amount').focus(); return; }
     const data = { type: currentType(), amount, cat: $('cat').value, note: $('note').value.trim() };
 
     if (editingId) {
       const e = entries.find((x) => x.id === editingId);
       if (e) Object.assign(e, data);
-      toast('Movimiento actualizado');
+      toast('Transaction updated');
     } else {
       entries.push({ id: uid(), date: selectedKey, ...data, createdAt: Date.now() });
-      toast(data.type === 'in' ? 'Ingreso agregado' : 'Gasto agregado');
+      toast(data.type === 'in' ? 'Income added' : 'Expense added');
     }
     save();
     const keepType = data.type;
@@ -239,7 +247,7 @@
     const [removed] = entries.splice(idx, 1);
     if (editingId === id) resetForm();
     save(); renderDay(); render();
-    toast('Movimiento borrado · toca para deshacer', () => {
+    toast('Transaction deleted · tap to undo', () => {
       entries.splice(idx, 0, removed);
       save(); render(); if (selectedKey) renderDay();
     });
@@ -263,10 +271,10 @@
     const blob = new Blob([JSON.stringify({ app: 'finanzeee', version: 1, exportedAt: new Date().toISOString(), entries }, null, 2)], { type: 'application/json' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
-    a.download = `finanzeee-respaldo-${keyOf(new Date())}.json`;
+    a.download = `finanzeee-backup-${keyOf(new Date())}.json`;
     a.click();
     URL.revokeObjectURL(a.href);
-    toast('Respaldo descargado');
+    toast('Backup downloaded');
   }
 
   function importData(file) {
@@ -275,13 +283,13 @@
       try {
         const parsed = JSON.parse(reader.result);
         const list = (Array.isArray(parsed) ? parsed : parsed.entries || []).filter(validEntry);
-        if (!list.length) { toast('El archivo no tiene movimientos válidos'); return; }
+        if (!list.length) { toast('The file has no valid transactions'); return; }
         const ids = new Set(entries.map((e) => e.id));
         let added = 0;
         for (const e of list) if (!ids.has(e.id)) { entries.push(e); added++; }
         save(); render();
-        toast(`${added} movimientos importados`);
-      } catch { toast('No se pudo leer el archivo'); }
+        toast(`${added} ${added === 1 ? 'transaction' : 'transactions'} imported`);
+      } catch { toast('Could not read the file'); }
     };
     reader.readAsText(file);
   }

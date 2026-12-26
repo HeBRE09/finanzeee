@@ -6,8 +6,8 @@
   --text: #E6EDF3;
   --muted: #9AA7B4;
   --accent: #B8F25B;
-  --pos: #B8F25B;
-  --neg: #FF9F5A;
+  --pos: #39FF14;
+  --neg: #FF1F3D;
   --blue: #5AA9FF;
   --radius: 16px;
 }
@@ -53,8 +53,8 @@ button { cursor: pointer; }
 .stat { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px 18px; }
 .stat p { margin: 0; font-size: 13px; color: var(--muted); }
 .stat strong { display: block; margin-top: 4px; font-family: 'Space Grotesk', sans-serif; font-size: 26px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.pos { color: var(--pos); }
-.neg { color: var(--neg); }
+.pos { color: var(--pos); text-shadow: 0 0 10px rgba(57,255,20,.55); }
+.neg { color: var(--neg); text-shadow: 0 0 10px rgba(255,31,61,.65); }
 
 /* Calendar */
 .calendar { background: var(--panel); border: 1px solid var(--line); border-radius: 20px; padding: 14px; flex: 1; display: flex; flex-direction: column; }
@@ -80,7 +80,7 @@ button { cursor: pointer; }
 .day.other { opacity: .35; }
 .day .num { font-size: 14px; font-weight: 600; color: var(--text); width: 28px; height: 28px; display: inline-flex; align-items: center; justify-content: center; border-radius: 8px; margin: -4px 0 0 -6px; }
 .day.today .num { background: var(--accent); color: #0B0F14; }
-.day .line { font-size: 12px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.day .line { font-size: 14px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .day .net { margin-top: auto; font-size: 11px; color: var(--muted); }
 .day.has { border-color: #2A3A4A; }
 
