@@ -86,7 +86,7 @@
     fitTotals();
 
     const first = new Date(viewY, viewM, 1);
-    const offset = (first.getDay() + 6) % 7; // lunes primero
+    const offset = first.getDay(); // Sunday first
     const start = new Date(viewY, viewM, 1 - offset);
     const daysInMonth = new Date(viewY, viewM + 1, 0).getDate();
     const cells = Math.ceil((offset + daysInMonth) / 7) * 7;
