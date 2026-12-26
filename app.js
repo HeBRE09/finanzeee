@@ -16,6 +16,8 @@
     Salario: 'Salary', Negocio: 'Business', Regalo: 'Gift', Reembolso: 'Refund', Inversiones: 'Investments', Otros: 'Other'
   };
   const catName = (c) => OLD_CATS[c] || c;
+  // Hand-typed names: "Credit card" and "credit  CARD" are the same category
+  const catKey = (c) => String(catName(c) || '').trim().replace(/\s+/g, ' ').toUpperCase();
 
   const $ = (id) => document.getElementById(id);
   const money = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' });
@@ -242,9 +244,8 @@
     const box = $('cats');
     if (!list.length) { box.innerHTML = emptyMsg('No expenses this month.'); return; }
     const sums = {};
-    // Hand-typed names: "Credit card" and "credit  CARD" are the same category
     for (const e of list) {
-      const c = String(catName(e.cat) || 'No category').trim().replace(/\s+/g, ' ').toUpperCase();
+      const c = catKey(e.cat) || 'NO CATEGORY';
       sums[c] = (sums[c] || 0) + e.amount;
     }
     const total = sumFor(list).out;
@@ -343,6 +344,7 @@
   }
 
   function renderDay() {
+    renderCatPicks();
     const list = entries.filter((e) => e.date === selectedKey);
     const s = sumFor(list);
     $('daySum').innerHTML =
@@ -380,6 +382,32 @@
     }
   }
 
+  // Categories already used for this type of entry, most used first, ready to pick again
+  function renderCatPicks() {
+    const used = new Map();
+    for (const e of entries) {
+      const key = catKey(e.cat);
+      if (e.type !== currentType() || !key) continue;
+      const u = used.get(key) || { name: String(catName(e.cat)).trim(), count: 0 };
+      u.count++;
+      used.set(key, u);
+    }
+    const typed = catKey($('cat').value);
+    const picks = [...used].sort((a, b) => b[1].count - a[1].count || a[0].localeCompare(b[0]))
+      .filter(([key]) => !typed || used.has(typed) || key.includes(typed)).slice(0, 12);
+    const box = $('catPicks');
+    box.innerHTML = '';
+    box.hidden = !picks.length;
+    for (const [key, u] of picks) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.textContent = u.name;
+      b.setAttribute('aria-pressed', String(key === typed));
+      b.addEventListener('click', () => { $('cat').value = key === typed ? '' : u.name; renderCatPicks(); });
+      box.appendChild(b);
+    }
+  }
+
   function currentType() { return Object.keys(TYPES).find((t) => $(TYPES[t].radio).checked) || 'out'; }
 
   function resetForm() {
@@ -388,6 +416,7 @@
     $('typeOut').checked = true;
     $('saveBtn').textContent = 'Add';
     $('cancelEdit').hidden = true;
+    renderCatPicks();
   }
 
   function startEdit(id) {
@@ -396,6 +425,7 @@
     editingId = id;
     $(TYPES[e.type].radio).checked = true;
     $('cat').value = catName(e.cat) || '';
+    renderCatPicks();
     $('amount').value = String(e.amount);
     $('note').value = e.note || '';
     $('saveBtn').textContent = 'Save changes';
@@ -517,6 +547,8 @@
   $('overlay').addEventListener('click', closeDay);
   $('entryForm').addEventListener('submit', onSubmit);
   $('cancelEdit').addEventListener('click', resetForm);
+  $('cat').addEventListener('input', renderCatPicks);
+  Object.values(TYPES).forEach((t) => $(t.radio).addEventListener('change', renderCatPicks));
 
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && !$('sheet').hidden) closeDay();

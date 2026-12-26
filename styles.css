@@ -205,6 +205,11 @@ form { display: flex; flex-direction: column; gap: 14px; }
 .amount-wrap:focus-within { border-color: var(--focus); }
 .amount-wrap b { font-family: 'Space Grotesk', sans-serif; font-size: 26px; color: var(--muted); }
 .amount-wrap input { flex: 1; border: 0; background: transparent; height: 100%; padding: 0; font-family: 'Space Grotesk', sans-serif; font-size: 28px; font-weight: 600; min-width: 0; }
+.cat-picks { display: flex; flex-wrap: wrap; gap: 6px; margin-top: -6px; }
+.cat-picks button { min-height: 36px; max-width: 100%; padding: 0 12px; border-radius: 18px; border: 1px solid var(--line-hover); background: var(--cell); font-size: 12px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cat-picks button:hover { background: var(--panel-2); }
+.cat-picks button:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.cat-picks button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: #0B0F14; }
 .form-actions { display: flex; gap: 10px; }
 .form-actions .primary-btn { flex: 1; }
 
