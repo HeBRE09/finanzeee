@@ -6,7 +6,13 @@
   const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
   const CATS = {
     out: ['Food', 'Housing', 'Transportation', 'Utilities', 'Health', 'Entertainment', 'Shopping', 'Subscriptions', 'Debt', 'Education', 'Other'],
-    in: ['Salary', 'Business', 'Freelance', 'Gift', 'Refund', 'Investments', 'Other']
+    in: ['Salary', 'Business', 'Freelance', 'Gift', 'Refund', 'Investments', 'Other'],
+    inv: ['Stocks', 'Funds / ETFs', 'Crypto', 'Retirement', 'Real estate', 'Business', 'Other']
+  };
+  const TYPES = {
+    in: { name: 'Income', cls: 'pos', color: 'var(--pos)', radio: 'typeIn' },
+    out: { name: 'Expense', cls: 'neg', color: 'var(--neg)', radio: 'typeOut' },
+    inv: { name: 'Investment', cls: 'inv', color: 'var(--inv)', radio: 'typeInv' }
   };
   // Entries saved before the English version keep their Spanish category; translate on display only
   const OLD_CATS = {
@@ -40,7 +46,7 @@
   function save() { localStorage.setItem(STORE_KEY, JSON.stringify(entries)); }
   function validEntry(e) {
     return e && typeof e.id === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(e.date) &&
-      (e.type === 'in' || e.type === 'out') && Number.isFinite(e.amount) && e.amount > 0;
+      ['in', 'out', 'inv'].includes(e.type) && Number.isFinite(e.amount) && e.amount > 0;
   }
   const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
   const keyOf = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -48,9 +54,10 @@
   const round2 = (n) => Math.round(n * 100) / 100;
 
   function sumFor(list) {
-    let inc = 0, out = 0;
-    for (const e of list) e.type === 'in' ? inc += e.amount : out += e.amount;
-    return { inc: round2(inc), out: round2(out), net: round2(inc - out) };
+    const t = { in: 0, out: 0, inv: 0 };
+    for (const e of list) t[e.type] += e.amount;
+    // Invested money leaves the available balance
+    return { inc: round2(t.in), out: round2(t.out), inv: round2(t.inv), net: round2(t.in - t.out - t.inv) };
   }
 
   // ---------- State ----------
@@ -71,6 +78,7 @@
     const monthTotals = sumFor(entries.filter((e) => e.date.startsWith(prefix)));
     $('tIn').textContent = money.format(monthTotals.inc);
     $('tOut').textContent = money.format(monthTotals.out);
+    $('tInv').textContent = money.format(monthTotals.inv);
     const tNet = $('tNet');
     tNet.textContent = (monthTotals.net < 0 ? '−' : '') + money.format(Math.abs(monthTotals.net));
     tNet.className = monthTotals.net > 0 ? 'pos' : monthTotals.net < 0 ? 'neg' : '';
@@ -104,6 +112,7 @@
       let html = `<span class="num">${d.getDate()}</span>`;
       if (s.inc) { html += `<span class="line pos">${cellMoney(s.inc)}</span>`; label += `, income ${money.format(s.inc)}`; }
       if (s.out) { html += `<span class="line neg">${cellMoney(s.out)}</span>`; label += `, expenses ${money.format(s.out)}`; }
+      if (s.inv) { html += `<span class="line inv">${cellMoney(s.inv)}</span>`; label += `, invested ${money.format(s.inv)}`; }
       if (list.length > 1) html += `<span class="net">${list.length} transactions</span>`;
       btn.innerHTML = html;
       btn.setAttribute('aria-label', label);
@@ -112,9 +121,9 @@
     }
   }
 
-  // Shrink the three month totals together, only when one of them does not fit
+  // Shrink the month totals together, only when one of them does not fit
   function fitTotals() {
-    const els = [$('tIn'), $('tOut'), $('tNet')];
+    const els = [$('tIn'), $('tOut'), $('tInv'), $('tNet')];
     els.forEach((el) => { el.style.fontSize = ''; });
     const range = document.createRange();
     let ratio = 1;
@@ -165,6 +174,7 @@
     $('daySum').innerHTML =
       `<div><p>Income</p><b class="pos">${money.format(s.inc)}</b></div>` +
       `<div><p>Expenses</p><b class="neg">${money.format(s.out)}</b></div>` +
+      `<div><p>Invested</p><b class="inv">${money.format(s.inv)}</b></div>` +
       `<div><p>Net</p><b class="${s.net > 0 ? 'pos' : s.net < 0 ? 'neg' : ''}">${money.format(Math.abs(s.net))}</b></div>`;
 
     const ul = $('entries');
@@ -176,13 +186,14 @@
     for (const e of list) {
       const li = document.createElement('li');
       li.className = 'entry';
+      const type = TYPES[e.type];
       const cat = catName(e.cat);
-      const title = e.note || cat || (e.type === 'in' ? 'Income' : 'Expense');
-      const sub = [e.type === 'in' ? 'Income' : 'Expense', e.note && cat ? cat : ''].filter(Boolean).join(' · ');
+      const title = e.note || cat || type.name;
+      const sub = [type.name, e.note && cat ? cat : ''].filter(Boolean).join(' · ');
       li.innerHTML = `
-        <span class="dot" style="background:${e.type === 'in' ? 'var(--pos)' : 'var(--neg)'}"></span>
+        <span class="dot" style="background:${type.color}"></span>
         <div class="info"><p></p><small></small></div>
-        <span class="amt ${e.type === 'in' ? 'pos' : 'neg'}">${money.format(e.amount)}</span>
+        <span class="amt ${type.cls}">${money.format(e.amount)}</span>
         <div class="acts">
           <button type="button" data-act="edit" aria-label="Edit"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 013 3L7 19l-4 1 1-4z"/></svg></button>
           <button type="button" data-act="del" aria-label="Delete"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6"/></svg></button>
@@ -201,7 +212,7 @@
       CATS[type].map((c) => `<option${c === selected ? ' selected' : ''}>${c}</option>`).join('');
   }
 
-  function currentType() { return $('typeIn').checked ? 'in' : 'out'; }
+  function currentType() { return Object.keys(TYPES).find((t) => $(TYPES[t].radio).checked) || 'out'; }
 
   function resetForm() {
     editingId = null;
@@ -216,7 +227,7 @@
     const e = entries.find((x) => x.id === id);
     if (!e) return;
     editingId = id;
-    (e.type === 'in' ? $('typeIn') : $('typeOut')).checked = true;
+    $(TYPES[e.type].radio).checked = true;
     fillCats(e.type, catName(e.cat));
     $('amount').value = String(e.amount);
     $('note').value = e.note || '';
@@ -249,12 +260,12 @@
       toast('Transaction updated');
     } else {
       entries.push({ id: uid(), date: selectedKey, ...data, createdAt: Date.now() });
-      toast(data.type === 'in' ? 'Income added' : 'Expense added');
+      toast(`${TYPES[data.type].name} added`);
     }
     save();
     const keepType = data.type;
     resetForm();
-    (keepType === 'in' ? $('typeIn') : $('typeOut')).checked = true;
+    $(TYPES[keepType].radio).checked = true;
     fillCats(keepType);
     renderDay();
     render();
@@ -342,6 +353,7 @@
   $('cancelEdit').addEventListener('click', resetForm);
   $('typeOut').addEventListener('change', () => fillCats('out'));
   $('typeIn').addEventListener('change', () => fillCats('in'));
+  $('typeInv').addEventListener('change', () => fillCats('inv'));
 
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && !$('sheet').hidden) closeDay();
