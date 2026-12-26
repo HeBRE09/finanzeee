@@ -92,10 +92,10 @@
 
     <div class="cal-page" id="calPage">
     <section class="totals" aria-label="Month totals">
-      <div class="stat"><p>Income</p><strong id="tIn" class="pos">$0.00</strong></div>
-      <div class="stat"><p>Expenses</p><strong id="tOut" class="neg">$0.00</strong></div>
-      <div class="stat"><p>Invested</p><strong id="tInv" class="inv">$0.00</strong></div>
-      <div class="stat"><p>Balance</p><strong id="tNet">$0.00</strong></div>
+      <div class="stat"><p>Income</p><strong id="tIn" class="pos">$0.00</strong><small class="all">All time <b id="aIn"></b></small></div>
+      <div class="stat"><p>Expenses</p><strong id="tOut" class="neg">$0.00</strong><small class="all">All time <b id="aOut"></b></small></div>
+      <div class="stat"><p>Invested</p><strong id="tInv" class="inv">$0.00</strong><small class="all">All time <b id="aInv"></b></small></div>
+      <div class="stat"><p>Balance</p><strong id="tNet">$0.00</strong><small class="all">All time <b id="aNet"></b></small></div>
     </section>
 
     <section class="calendar" aria-label="Calendar">
@@ -104,7 +104,31 @@
       </div>
       <div class="grid" id="grid"></div>
     </section>
+    <button type="button" class="to-cal" id="toInsights">Insights
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
+    </button>
     </div>
+
+    <section class="insights" id="insights" aria-labelledby="insTitle">
+      <div class="ins-head"><h2 id="insTitle">Insights</h2><span id="insMonth"></span></div>
+      <div class="card tint-green"><h3>Savings rate</h3><div class="ins-body" id="insSavings"></div></div>
+      <div class="card tint-red"><h3>What changed</h3><div class="ins-body" id="insChanges"></div></div>
+      <div class="card tint-orange"><h3>Weekends</h3><div class="ins-body" id="insWeekends"></div></div>
+      <div class="card tint-blue"><h3>Repeating payments</h3><div class="ins-body" id="insRepeating"></div></div>
+      <div class="card ins-wide">
+        <h3>Your next months</h3>
+        <p class="chart-empty" id="projEmpty" hidden></p>
+        <div class="ins-body" id="projBody">
+          <div class="sims">
+            <label>What if my income is <b id="simInText"></b><input type="range" id="simIn" min="-100" max="100" step="5" value="0"></label>
+            <label>What if my expenses are <b id="simOutText"></b><input type="range" id="simOut" min="-100" max="100" step="5" value="0"></label>
+          </div>
+          <div class="sim-note"><p id="projDiff" role="status"></p><button type="button" class="ghost-btn" id="simReset" hidden>Reset</button></div>
+          <table class="proj"><thead><tr><th scope="col">Next</th><th scope="col">Income</th><th scope="col">Expenses</th><th scope="col">You keep</th></tr></thead><tbody id="projRows"></tbody></table>
+          <p id="projBasis"></p>
+        </div>
+      </div>
+    </section>
   </div>
 
   <!-- Panel del día -->

@@ -81,8 +81,16 @@
     tNet.textContent = (monthTotals.net < 0 ? '−' : '') + money.format(Math.abs(monthTotals.net));
     tNet.className = monthTotals.net > 0 ? 'pos' : monthTotals.net < 0 ? 'neg' : '';
 
+    // Every month together, so moving between months never hides the full picture
+    const everything = sumFor(entries);
+    $('aIn').textContent = money.format(everything.inc);
+    $('aOut').textContent = money.format(everything.out);
+    $('aInv').textContent = money.format(everything.inv);
+    $('aNet').textContent = (everything.net < 0 ? '−' : '') + money.format(Math.abs(everything.net));
+
     fitTotals();
     renderCharts();
+    renderInsights();
 
     const first = new Date(viewY, viewM, 1);
     const offset = first.getDay(); // Sunday first
@@ -434,7 +442,11 @@
   const setHead = () => document.documentElement.style.setProperty('--head', head.offsetHeight + 'px');
   setHead();
   new ResizeObserver(setHead).observe(head);
-  $('toCalendar').addEventListener('click', () => $('calPage').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }));
+  const goTo = (id) => $(id).scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+  $('toCalendar').addEventListener('click', () => goTo('calPage'));
+  $('toInsights').addEventListener('click', () => goTo('insights'));
+  ['simIn', 'simOut'].forEach((id) => $(id).addEventListener('input', renderProjection));
+  $('simReset').addEventListener('click', () => { $('simIn').value = 0; $('simOut').value = 0; renderProjection(); });
   window.addEventListener('scroll', hideTip, { passive: true });
   // Always open on the same page: charts on a computer, calendar on a phone
   if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
@@ -681,6 +693,161 @@
       } catch { toast('Could not read the file'); }
     };
     reader.readAsText(file);
+  }
+
+  // ---------- Insights ----------
+  const roundMoney = (n) => (Math.round(n) < 0 ? '-$' : '$') + Math.abs(Math.round(n)).toLocaleString('en-US');
+  const monthIndex = (key) => Number(key.slice(0, 4)) * 12 + Number(key.slice(5, 7)) - 1;
+  const median = (list) => { const s = [...list].sort((a, b) => a - b), m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
+  const monthRange = (y, m) => makeRange(new Date(y, m, 1), new Date(y, m + 1, 0), 1);
+
+  function renderInsights() {
+    $('insMonth').textContent = `${MONTHS[viewM]} ${viewY}`;
+    const repeating = findRepeating();
+    renderSavings();
+    renderChanges();
+    renderWeekends(repeating);
+    renderRepeating(repeating);
+    renderProjection();
+  }
+
+  // Part of the income that was not spent; invested money counts as kept
+  function renderSavings() {
+    const box = $('insSavings');
+    const rate = (s) => (s.inc - s.out) / s.inc;
+    const sums = [0, 1, 2, 3].map((n) => { const r = monthRange(viewY, viewM - n); return sumFor(between(r.from, r.to)); });
+    const s = sums[0], before = sums.slice(1).filter((p) => p.inc > 0);
+    if (!s.inc) { box.innerHTML = emptyMsg('Add income this month to see your savings rate.'); return; }
+    const kept = round2(s.inc - s.out), t = new Date();
+    const lines = [kept >= 0 ? `You kept ${money.format(kept)} of ${money.format(s.inc)}` : `You spent ${money.format(-kept)} more than you earned`];
+    if (kept >= 0 && s.inv) lines.push(`${money.format(s.inv)} of it went to investments`);
+    if (before.length) lines.push(`Average of the ${before.length === 1 ? 'previous month' : `previous ${before.length} months`}: ${Math.round(before.reduce((n, p) => n + rate(p), 0) / before.length * 100)}%`);
+    if (viewY === t.getFullYear() && viewM === t.getMonth()) lines.push('The month is still in progress');
+    box.innerHTML = `<p class="ins-big ${kept < 0 ? 'neg' : 'pos'}">${Math.round(rate(s) * 100)}%</p>` + lines.map((l) => `<p>${l}</p>`).join('');
+  }
+
+  // Spending by category against the same date of the month before
+  function renderChanges() {
+    const box = $('insChanges'), r = monthRange(viewY, viewM), t = new Date();
+    if (r.from > t) { box.innerHTML = emptyMsg('This month has not started.'); return; }
+    const cut = r.to > t ? new Date(t.getFullYear(), t.getMonth(), t.getDate()) : r.to;
+    const totals = (a, b) => Object.fromEntries(categoryTotals(between(a, b).filter((e) => e.type === 'out')).map((c) => [c.name, c.total]));
+    const cur = totals(r.from, cut), prev = totals(r.back(r.from), r.back(cut));
+    if (!Object.keys(prev).length) { box.innerHTML = emptyMsg('Needs expenses in the month before to compare.'); return; }
+    const all = [...new Set([...Object.keys(cur), ...Object.keys(prev)])]
+      .map((name) => ({ name, was: prev[name] || 0, diff: round2((cur[name] || 0) - (prev[name] || 0)) })).filter((c) => Math.abs(c.diff) >= 1);
+    const up = all.filter((c) => c.diff > 0).sort((a, b) => b.diff - a.diff).slice(0, 3);
+    const down = all.filter((c) => c.diff < 0).sort((a, b) => a.diff - b.diff).slice(0, 3);
+    if (!up.length && !down.length) { box.innerHTML = emptyMsg('You are spending the same as the month before.'); return; }
+    const row = (c) => `<li><span class="ins-arrow ${c.diff > 0 ? 'neg' : 'pos'}" aria-hidden="true">${c.diff > 0 ? '▲' : '▼'}</span><span class="cat-name">${esc(c.name)}</span>` +
+      `<b>${money.format(Math.abs(c.diff))} ${c.diff > 0 ? 'more' : 'less'}</b><small>${c.was ? pct(Math.abs(c.diff), c.was) : 'new'}</small></li>`;
+    box.innerHTML = `<ul class="ins-rows">${[...up, ...down].map(row).join('')}</ul><p>${shortDate(r.from)} – ${shortDate(cut)} against ${shortDate(r.back(r.from))} – ${shortDate(r.back(cut))}</p>`;
+  }
+
+  // Payments seen once a month, around the same day, for at least 3 months in a row
+  function findRepeating() {
+    const today = keyOf(new Date()), nowIdx = monthIndex(today), groups = {}, found = [];
+    for (const e of entries) {
+      const name = textKey(e.note) || catKey(e.cat);
+      if (e.type !== 'out' || !name || e.date > today) continue;
+      (groups[`${catKey(e.cat)}|${textKey(e.note)}`] ||= { name, list: [] }).list.push(e);
+    }
+    const check = (name, list) => {
+      const months = new Set(list.map((e) => monthIndex(e.date)));
+      const end = months.has(nowIdx) ? nowIdx : nowIdx - 1;
+      let start = end;
+      while (months.has(start)) start--;
+      const run = list.filter((e) => monthIndex(e.date) > start && monthIndex(e.date) <= end);
+      if (end - start < 3 || run.length > end - start) return false;
+      const amount = median(run.map((e) => e.amount)), day = Math.round(median(run.map((e) => Number(e.date.slice(8)))));
+      const steady = run.every((e) => {
+        const gap = Math.abs(Number(e.date.slice(8)) - day);
+        return e.amount >= amount * .5 && e.amount <= amount * 1.5 && Math.min(gap, 30 - gap) <= 6;
+      });
+      if (steady) found.push({ name, amount: round2(amount), day, ids: run.map((e) => e.id) });
+      return steady;
+    };
+    for (const { name, list } of Object.values(groups)) {
+      // Same exact amount first: two subscriptions can share one category
+      const byAmount = {};
+      for (const e of list) (byAmount[e.amount] ||= []).push(e);
+      const rest = Object.values(byAmount).filter((same) => !check(name, same)).flat();
+      if (rest.length) check(name, rest);
+    }
+    return found.sort((a, b) => b.amount - a.amount);
+  }
+
+  function renderRepeating(found) {
+    const box = $('insRepeating');
+    if (!found.length) { box.innerHTML = emptyMsg('Payments that repeat 3 months in a row will show here.'); return; }
+    const total = round2(found.reduce((n, f) => n + f.amount, 0));
+    box.innerHTML = `<p><b class="ins-mid">${money.format(total)}</b> a month · ${money.format(total * 12)} a year</p><ul class="ins-rows">` +
+      found.slice(0, 8).map((f) => `<li><span class="cat-name">${esc(f.name)}</span><small>around day ${f.day}</small><b>${money.format(f.amount)}</b></li>`).join('') + '</ul>' +
+      (found.length > 8 ? `<p>And ${found.length - 8} more</p>` : '');
+  }
+
+  // Everyday spending of the last 90 days; repeating payments are left out because their day is not a choice
+  function renderWeekends(repeating) {
+    const box = $('insWeekends'), t = new Date(), today = new Date(t.getFullYear(), t.getMonth(), t.getDate());
+    const first = entries.reduce((min, e) => e.date < min ? e.date : min, keyOf(today));
+    const from = new Date(Math.max(parseKey(first), addDays(today, -89)));
+    const days = Math.round((today - from) / 864e5) + 1;
+    const skip = new Set(repeating.flatMap((f) => f.ids));
+    const list = between(from, today).filter((e) => e.type === 'out' && !skip.has(e.id));
+    if (days < 28 || !list.length) { box.innerHTML = emptyMsg('Needs 4 weeks of expenses.'); return; }
+    const count = [0, 0], spent = [0, 0], isWeekend = (d) => d.getDay() % 6 === 0 ? 1 : 0;
+    for (let i = 0; i < days; i++) count[isWeekend(addDays(from, i))]++;
+    for (const e of list) spent[isWeekend(parseKey(e.date))] += e.amount;
+    const [week, weekend] = spent.map((v, i) => v / count[i]), top = Math.max(week, weekend);
+    const change = week ? weekend / week - 1 : 1;
+    const text = !week ? 'You only spend on weekends' : Math.abs(change) < .05 ? 'You spend about the same every day' : `You spend ${Math.round(Math.abs(change) * 100)}% ${change > 0 ? 'more' : 'less'} per day on weekends`;
+    box.innerHTML = `<p class="ins-text">${text}</p><ul class="cat-rows">` + [['Sat – Sun', weekend], ['Mon – Fri', week]].map(([name, v]) =>
+      `<li><span class="cat-name">${name}</span><span class="cat-track"><i style="width:${v / top * 100}%"></i></span><b>${money.format(v)} / day</b></li>`).join('') +
+      `</ul><p>Last ${days} days, without repeating payments</p>`;
+  }
+
+  // Up to 6 finished months of the last year that have data; a first month started late is not complete
+  function finishedMonths() {
+    if (!entries.length) return [];
+    const t = new Date(), first = entries.reduce((min, e) => e.date < min ? e.date : min, '9999');
+    const start = monthIndex(first) + (Number(first.slice(8)) > 7 ? 1 : 0), list = [];
+    for (let n = 1; n <= 12 && list.length < 6; n++) {
+      const r = monthRange(t.getFullYear(), t.getMonth() - n), found = between(r.from, r.to);
+      if (monthIndex(keyOf(r.from)) >= start && found.length) list.unshift({ from: r.from, ...sumFor(found) });
+    }
+    return list;
+  }
+
+  function renderProjection() {
+    const past = finishedMonths(), ready = past.length >= 3;
+    $('projBody').hidden = !ready;
+    $('projEmpty').hidden = ready;
+    if (!ready) {
+      $('projEmpty').textContent = `Needs 3 finished months with your data. You have ${past.length}. You can also fill in past months in the calendar.`;
+      return;
+    }
+    const change = (id) => Number($(id).value) / 100;
+    const label = (v) => v ? `${Math.abs(Math.round(v * 100))}% ${v > 0 ? 'more' : 'less'}` : 'Same as now';
+    const di = change('simIn'), dx = change('simOut');
+    $('simInText').textContent = label(di);
+    $('simOutText').textContent = label(dx);
+    ['simIn', 'simOut'].forEach((id) => $(id).setAttribute('aria-valuetext', $(`${id}Text`).textContent));
+    $('simReset').hidden = !di && !dx;
+
+    const k = past.length, mean = (f) => past.reduce((n, m) => n + f(m), 0) / k;
+    const inc = mean((m) => m.inc) * (1 + di), out = mean((m) => m.out) * (1 + dx);
+    const keep = (m) => m.inc * (1 + di) - m.out * (1 + dx), avg = inc - out;
+    const sd = Math.sqrt(past.reduce((n, m) => n + (keep(m) - avg) ** 2, 0) / (k - 1));
+    // 80% prediction range for a sum of n months, with Student's t because there are few months
+    const t80 = { 3: 1.886, 4: 1.638, 5: 1.533, 6: 1.476 }[k];
+    $('projRows').innerHTML = [3, 6, 12].map((n) => {
+      const spread = t80 * sd * Math.sqrt(n + n * n / k);
+      return `<tr><th scope="row">${n} months</th><td>${roundMoney(inc * n)}</td><td>${roundMoney(out * n)}</td>` +
+        `<td><b class="${avg < 0 ? 'neg' : 'pos'}">${roundMoney(avg * n)}</b><small>${roundMoney(avg * n - spread)} to ${roundMoney(avg * n + spread)}</small></td></tr>`;
+    }).join('');
+    const extra = Math.round((avg - mean((m) => m.inc - m.out)) * 12);
+    $('projDiff').textContent = !di && !dx ? 'Move the sliders to try a change' : extra ? `${roundMoney(Math.abs(extra))} ${extra > 0 ? 'more' : 'less'} in 12 months than if nothing changes` : 'No difference in 12 months';
+    $('projBasis').textContent = `Estimate, not a promise. Based on ${k} finished months (${past.map((m) => MONTHS[m.from.getMonth()].slice(0, 3)).join(', ')}) and on your habits staying the same. The small numbers are the likely range. "You keep" includes what you invest.`;
   }
 
   // ---------- PDF report ----------
