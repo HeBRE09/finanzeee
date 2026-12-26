@@ -177,7 +177,7 @@ form { display: flex; flex-direction: column; gap: 14px; }
   .month-nav h1 { font-size: 19px; min-width: 140px; margin: 0 2px; }
   .month-nav { order: 3; flex: 1 0 100%; justify-content: center; }
   .totals { gap: 8px; }
-  .stat { padding: 10px 12px; border-radius: 12px; }
+  .stat { padding: 10px 8px; border-radius: 12px; }
   .stat p { font-size: 11px; }
   .stat strong { font-size: 16px; }
   .calendar { margin: 0 -12px; padding: 8px 2px; border-left: 0; border-right: 0; border-radius: 0; }

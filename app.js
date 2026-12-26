@@ -75,6 +75,8 @@
     tNet.textContent = (monthTotals.net < 0 ? '−' : '') + money.format(Math.abs(monthTotals.net));
     tNet.className = monthTotals.net > 0 ? 'pos' : monthTotals.net < 0 ? 'neg' : '';
 
+    fitTotals();
+
     const first = new Date(viewY, viewM, 1);
     const offset = (first.getDay() + 6) % 7; // lunes primero
     const start = new Date(viewY, viewM, 1 - offset);
@@ -108,6 +110,22 @@
       btn.addEventListener('click', () => openDay(k, btn));
       grid.appendChild(btn);
     }
+  }
+
+  // Shrink the three month totals together, only when one of them does not fit
+  function fitTotals() {
+    const els = [$('tIn'), $('tOut'), $('tNet')];
+    els.forEach((el) => { el.style.fontSize = ''; });
+    const range = document.createRange();
+    let ratio = 1;
+    for (const el of els) {
+      range.selectNodeContents(el);
+      const width = range.getBoundingClientRect().width;
+      if (width) ratio = Math.min(ratio, (el.clientWidth - 1) / width);
+    }
+    if (ratio >= 1) return;
+    const size = Math.floor(parseFloat(getComputedStyle(els[0]).fontSize) * ratio * 10) / 10;
+    els.forEach((el) => { el.style.fontSize = size + 'px'; });
   }
 
   function shiftMonth(delta) {
@@ -313,6 +331,8 @@
   });
 
   // ---------- Events ----------
+  window.addEventListener('resize', fitTotals);
+  if (document.fonts) document.fonts.ready.then(fitTotals);
   $('prev').addEventListener('click', () => shiftMonth(-1));
   $('next').addEventListener('click', () => shiftMonth(1));
   $('today').addEventListener('click', () => { const d = new Date(); viewY = d.getFullYear(); viewM = d.getMonth(); render(); });
