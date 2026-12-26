@@ -49,6 +49,32 @@
       </div>
     </header>
 
+    <section class="dash" id="dash" aria-label="Charts">
+      <div class="card">
+        <h2>Where your income went</h2>
+        <div id="flow"></div>
+      </div>
+      <div class="card">
+        <div class="card-head"><h2>Spending vs last month</h2>
+          <div class="key" aria-hidden="true"><span><i style="background:var(--neg)"></i>This</span><span><i style="background:var(--muted)"></i>Last</span></div></div>
+        <p class="lead"><b id="paceTotal"></b> <span id="paceNote"></span></p>
+        <div class="plot" id="pace"></div>
+      </div>
+      <div class="card">
+        <h2>Expenses by category</h2>
+        <div id="cats"></div>
+      </div>
+      <div class="card">
+        <div class="card-head"><h2>Last 6 months</h2>
+          <div class="key" aria-hidden="true"><span><i style="background:var(--pos)"></i>Income</span><span><i style="background:var(--neg)"></i>Expenses</span><span><i style="background:var(--inv)"></i>Invested</span></div></div>
+        <div class="plot" id="months"></div>
+      </div>
+      <button type="button" class="to-cal" id="toCalendar">Calendar
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
+      </button>
+    </section>
+
+    <div class="cal-page" id="calPage">
     <section class="totals" aria-label="Month totals">
       <div class="stat"><p>Income</p><strong id="tIn" class="pos">$0.00</strong></div>
       <div class="stat"><p>Expenses</p><strong id="tOut" class="neg">$0.00</strong></div>
@@ -62,6 +88,7 @@
       </div>
       <div class="grid" id="grid"></div>
     </section>
+    </div>
   </div>
 
   <!-- Panel del día -->
@@ -96,12 +123,12 @@
 
       <label class="field">
         <span>Category (optional)</span>
-        <select id="cat"></select>
+        <input id="cat" maxlength="40">
       </label>
 
       <label class="field">
-        <span>Note (optional)</span>
-        <input id="note" maxlength="80" placeholder="E.g. groceries">
+        <span>Comment (optional)</span>
+        <input id="note" maxlength="80" placeholder="E.g. bank name">
       </label>
 
       <div class="form-actions">
@@ -114,6 +141,7 @@
     <ul class="entries" id="entries"></ul>
   </aside>
 
+  <div class="tip" id="tip" hidden></div>
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
   <script src="app.js"></script>

@@ -52,8 +52,7 @@ button { cursor: pointer; }
 .app {
   max-width: 1200px;
   margin: 0 auto;
-  padding: 20px 24px 32px;
-  padding-top: max(20px, env(safe-area-inset-top));
+  padding: 0 24px 32px;
   display: flex;
   flex-direction: column;
   gap: 18px;
@@ -61,7 +60,7 @@ button { cursor: pointer; }
 }
 
 /* Header */
-.top { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.top { position: sticky; top: 0; z-index: 35; background: var(--bg); margin: 0 -24px -18px; padding: 20px 24px 18px; padding-top: max(20px, env(safe-area-inset-top)); display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 .brand { display: flex; align-items: center; gap: 10px; font-family: 'Space Grotesk', sans-serif; font-weight: 700; font-size: 20px; }
 .logo { width: 34px; height: 34px; border-radius: 10px; background: var(--accent); display: flex; align-items: center; justify-content: center; }
 .month-nav { display: flex; align-items: center; gap: 6px; }
@@ -80,6 +79,54 @@ button { cursor: pointer; }
 .menu-list { position: absolute; right: 0; top: 50px; z-index: 30; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 6px; min-width: 200px; display: flex; flex-direction: column; box-shadow: 0 12px 30px rgba(0,0,0,.4); }
 .menu-list button, .file-btn { text-align: left; background: none; border: 0; padding: 12px; border-radius: 8px; font-size: 14px; cursor: pointer; }
 .menu-list button:hover, .file-btn:hover { background: var(--panel-2); }
+
+/* Charts page, then calendar page */
+html { scroll-snap-type: y proximity; }
+.dash, .cal-page { min-height: calc(100vh - var(--head, 82px)); scroll-snap-align: start; scroll-margin-top: var(--head, 82px); }
+/* Fixed units: the phone's address bar hiding must not resize the pages mid-scroll */
+.dash { min-height: calc(100svh - var(--head, 82px)); }
+.cal-page { min-height: calc(100lvh - var(--head, 82px)); display: flex; flex-direction: column; gap: 18px; }
+.dash { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: minmax(240px, 1fr) minmax(240px, 1fr) auto; gap: 12px; }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px 18px; min-width: 0; display: flex; flex-direction: column; gap: 10px; }
+.card h2 { margin: 0; font-size: 13px; font-weight: 600; }
+.card-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+.key { display: flex; gap: 12px; font-size: 11px; color: var(--muted); }
+.key span, .flow-key span { display: inline-flex; align-items: center; gap: 5px; }
+.key i, .flow-key i, .tip i { width: 8px; height: 8px; border-radius: 2px; flex-shrink: 0; }
+.lead { margin: 0; font-size: 12px; color: var(--muted); }
+.lead b { font-family: 'Space Grotesk', sans-serif; font-size: 20px; font-weight: 600; color: var(--text); margin-right: 4px; }
+.plot { position: relative; flex: 1 1 0; min-height: 120px; touch-action: pan-y; }
+.plot svg { position: absolute; inset: 0; display: block; }
+.plot text { font-size: 10px; fill: var(--muted); }
+.gridl { stroke: var(--line); }
+.cross { stroke: var(--muted); }
+.ln { fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.ln.cur { stroke: var(--neg); }
+.ln.prev { stroke: var(--muted); opacity: .7; }
+.end { fill: var(--neg); stroke: var(--panel); stroke-width: 2; }
+.hit { fill: transparent; }
+.hit:hover { fill: var(--panel-2); }
+#flow, #cats { flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 18px; }
+.flow-bar { display: flex; gap: 2px; height: 32px; }
+.flow-bar i { min-width: 3px; border-radius: 4px; }
+.flow-key { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.flow-key div { min-width: 0; }
+.flow-key span { font-size: 12px; color: var(--muted); }
+.flow-key b { display: block; margin: 2px 0; font-size: 17px; font-weight: 600; white-space: nowrap; }
+.flow-key small { font-size: 11px; color: var(--muted); }
+.cat-rows { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 14px; }
+.cat-rows li { display: grid; grid-template-columns: 130px minmax(0, 1fr) auto 36px; align-items: center; gap: 10px; font-size: 12px; }
+.cat-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cat-track i { display: block; height: 12px; min-width: 2px; border-radius: 0 4px 4px 0; background: var(--neg); }
+.cat-rows b { font-weight: 600; text-align: right; min-width: 72px; }
+.cat-rows small { color: var(--muted); text-align: right; font-size: 11px; }
+.chart-empty { margin: auto; padding: 12px 0; font-size: 12px; color: var(--muted); text-align: center; }
+.to-cal { grid-column: 1 / -1; justify-self: center; height: 44px; padding: 0 18px; border: 0; background: none; display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; color: var(--muted); }
+.to-cal:hover { color: var(--text); }
+.tip { position: fixed; z-index: 45; pointer-events: none; background: var(--panel-2); border: 1px solid var(--line-hover); border-radius: 10px; padding: 8px 10px; font-size: 12px; min-width: 150px; box-shadow: 0 8px 20px rgba(0,0,0,.3); }
+.tip p { margin: 0 0 4px; font-size: 11px; color: var(--muted); }
+.tip div { display: flex; align-items: center; gap: 6px; line-height: 1.6; }
+.tip b { margin-left: auto; padding-left: 12px; font-weight: 600; }
 
 /* Totals */
 .totals { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
@@ -179,7 +226,25 @@ form { display: flex; flex-direction: column; gap: 14px; }
 
 /* Mobile */
 @media (max-width: 720px) {
-  .app { padding: 14px 12px 24px; gap: 14px; }
+  .app { padding: 0 12px 24px; gap: 14px; }
+  .top { margin: 0 -12px -14px; padding: 14px 12px 10px; padding-top: max(14px, env(safe-area-inset-top)); }
+  .cal-page { gap: 14px; }
+  .dash { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(122px, 1fr) auto minmax(108px, 1fr) auto; gap: 7px; }
+  .card { padding: 8px 12px; border-radius: 12px; gap: 6px; }
+  .card h2 { font-size: 11px; }
+  .key { gap: 8px; font-size: 10px; }
+  .lead { font-size: 10px; }
+  .lead b { font-size: 15px; }
+  .plot { min-height: 64px; }
+  #flow, #cats { gap: 8px; }
+  .flow-bar { height: 12px; }
+  .flow-key span, .flow-key small { font-size: 10px; }
+  .flow-key b { margin: 0; font-size: 13px; }
+  .cat-rows { gap: 3px; }
+  .cat-rows li { grid-template-columns: 96px minmax(0, 1fr) auto 30px; gap: 8px; font-size: 11px; }
+  .cat-track i { height: 8px; }
+  .cat-rows b { min-width: 60px; }
+  .to-cal { height: 28px; }
   .brand span { display: none; }
   .seg label { font-size: 12px; }
   .month-nav h1 { font-size: clamp(14px, 4.2vw, 18px); min-width: 140px; margin: 0 2px; }

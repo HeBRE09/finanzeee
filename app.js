@@ -4,11 +4,6 @@
   const STORE_KEY = 'finanzeee.entries.v1';
   const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
   const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
-  const CATS = {
-    out: ['Food', 'Housing', 'Transportation', 'Utilities', 'Health', 'Entertainment', 'Shopping', 'Subscriptions', 'Debt', 'Education', 'Other'],
-    in: ['Salary', 'Business', 'Freelance', 'Gift', 'Refund', 'Investments', 'Other'],
-    inv: ['Stocks', 'Funds / ETFs', 'Crypto', 'Retirement', 'Real estate', 'Business', 'Other']
-  };
   const TYPES = {
     in: { name: 'Income', cls: 'pos', color: 'var(--pos)', radio: 'typeIn' },
     out: { name: 'Expense', cls: 'neg', color: 'var(--neg)', radio: 'typeOut' },
@@ -84,6 +79,7 @@
     tNet.className = monthTotals.net > 0 ? 'pos' : monthTotals.net < 0 ? 'neg' : '';
 
     fitTotals();
+    renderCharts();
 
     const first = new Date(viewY, viewM, 1);
     const offset = first.getDay(); // Sunday first
@@ -143,6 +139,184 @@
     if (viewM > 11) { viewM = 0; viewY++; }
     render();
   }
+
+  // ---------- Charts (always for the month on screen) ----------
+  const monthKey = (y, m) => { const d = new Date(y, m, 1); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-`; };
+  const inMonth = (prefix) => entries.filter((e) => e.date.startsWith(prefix));
+  const axisMoney = (n) => n >= 1e6 ? `$${+(n / 1e6).toFixed(1)}M` : n >= 1e3 ? `$${+(n / 1e3).toFixed(1)}k` : `$${+n.toFixed(2)}`;
+  const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+  const pct = (part, whole) => { const p = part / whole * 100; return p > 0 && p < 1 ? '<1%' : `${Math.round(p)}%`; };
+  function niceMax(n) {
+    if (!(n > 0)) return 1;
+    const p = 10 ** Math.floor(Math.log10(n));
+    return [1, 2, 4, 5, 6, 8, 10].find((s) => s * p >= n) * p;
+  }
+  const emptyMsg = (text) => `<p class="chart-empty">${text}</p>`;
+
+  function renderCharts() {
+    hideTip();
+    const month = inMonth(monthKey(viewY, viewM));
+    renderFlow(sumFor(month));
+    renderPace(month.filter((e) => e.type === 'out'));
+    renderCats(month.filter((e) => e.type === 'out'));
+    renderMonths();
+  }
+
+  // Of the income received this month: how much was spent, invested and is still left
+  function renderFlow(s) {
+    const box = $('flow');
+    if (!s.inc) { box.innerHTML = emptyMsg('Add your income to see where it goes.'); return; }
+    const over = s.net < 0;
+    const parts = [['Spent', s.out, '--neg'], ['Invested', s.inv, '--inv']];
+    if (!over) parts.push(['Left', s.net, '--pos']);
+    box.innerHTML =
+      `<div class="flow-bar" aria-hidden="true">${parts.filter((p) => p[1] > 0).map((p) => `<i style="flex:${p[1]} 1 0;background:var(${p[2]})"></i>`).join('')}</div>` +
+      `<div class="flow-key">${parts.map((p) => `<div><span><i style="background:var(${p[2]})"></i>${p[0]} <small>${pct(p[1], s.inc)}</small></span><b>${money.format(p[1])}</b></div>`).join('')}` +
+      (over ? `<div><span>Over income</span><b>${money.format(-s.net)}</b></div>` : '') + '</div>';
+  }
+
+  // Running total of expenses by day
+  function runningTotal(list, days) {
+    const perDay = Array(days + 1).fill(0);
+    for (const e of list) perDay[Number(e.date.slice(8))] += e.amount;
+    for (let i = 1; i <= days; i++) perDay[i] = round2(perDay[i] + perDay[i - 1]);
+    return perDay;
+  }
+
+  function renderPace(list) {
+    const box = $('pace'), note = $('paceNote');
+    const prevList = inMonth(monthKey(viewY, viewM - 1)).filter((e) => e.type === 'out');
+    const days = new Date(viewY, viewM + 1, 0).getDate();
+    const prevDays = new Date(viewY, viewM, 0).getDate();
+    const cur = runningTotal(list, days), prev = runningTotal(prevList, prevDays);
+    const t = new Date();
+    const lastEntry = Math.max(0, ...list.map((e) => Number(e.date.slice(8))));
+    const diffM = (viewY - t.getFullYear()) * 12 + viewM - t.getMonth();
+    // The current month stops today; it never draws days that have not happened
+    const upTo = diffM < 0 ? days : diffM === 0 ? Math.max(t.getDate(), lastEntry) : lastEntry;
+
+    $('paceTotal').textContent = money.format(cur[upTo]);
+    if (!prevList.length) note.textContent = 'No expenses last month to compare';
+    else if (!upTo) note.textContent = `Last month: ${money.format(prev[prevDays])}`;
+    else {
+      const whole = upTo === days;
+      const diff = round2(cur[upTo] - prev[whole ? prevDays : Math.min(upTo, prevDays)]);
+      const when = whole ? 'in total' : `by day ${upTo}`;
+      note.textContent = diff === 0 ? 'Same as last month' : `${money.format(Math.abs(diff))} ${diff > 0 ? 'more' : 'less'} ${when}`;
+    }
+    if (!list.length && !prevList.length) { box.innerHTML = emptyMsg('No expenses yet.'); return; }
+
+    const W = box.clientWidth, H = box.clientHeight;
+    const L = 42, R = 8, T = 8, B = 18, span = Math.max(days, prevDays);
+    const max = niceMax(Math.max(cur[upTo], prev[prevDays]));
+    const x = (d) => L + (d - 1) / (span - 1) * (W - L - R);
+    const y = (v) => H - B - v / max * (H - T - B);
+    const path = (arr, n) => arr.slice(1, n + 1).map((v, i) => `${i ? 'L' : 'M'}${x(i + 1).toFixed(1)} ${y(v).toFixed(1)}`).join('');
+    box.innerHTML = `<svg width="${W}" height="${H}" role="img" aria-label="Expenses this month ${money.format(cur[upTo])}. ${esc(note.textContent)}">` +
+      yAxis(max, y, L, W - R) +
+      [1, 10, 20, span].map((d) => `<text x="${x(d)}" y="${H - 3}" text-anchor="${d === 1 ? 'start' : d === span ? 'end' : 'middle'}">${d}</text>`).join('') +
+      (prevList.length ? `<path d="${path(prev, prevDays)}" class="ln prev"/>` : '') +
+      (upTo ? `<path d="${path(cur, upTo)}" class="ln cur"/><circle cx="${x(upTo)}" cy="${y(cur[upTo])}" r="4" class="end"/>` : '') +
+      `<line class="cross" y1="${T}" y2="${H - B}" visibility="hidden"/></svg>`;
+
+    const cross = box.querySelector('.cross');
+    box.onpointermove = box.onpointerdown = (ev) => {
+      if (!box.querySelector('svg')) return;
+      const px = ev.clientX - box.getBoundingClientRect().left;
+      const d = Math.min(span, Math.max(1, Math.round((px - L) / (W - L - R) * (span - 1)) + 1));
+      cross.setAttribute('x1', x(d)); cross.setAttribute('x2', x(d)); cross.setAttribute('visibility', 'visible');
+      const rows = [];
+      if (d <= upTo) rows.push(['This month', cur[d], '--neg']);
+      if (prevList.length && d <= prevDays) rows.push(['Last month', prev[d], '--muted']);
+      showTip(ev, `Up to day ${d}`, rows);
+    };
+    box.onpointerleave = () => { cross.setAttribute('visibility', 'hidden'); hideTip(); };
+  }
+
+  function yAxis(max, y, x1, x2) {
+    return [0, max / 2, max].map((v) =>
+      `<line class="gridl" x1="${x1}" x2="${x2}" y1="${y(v)}" y2="${y(v)}"/><text x="${x1 - 6}" y="${y(v) + 3.5}" text-anchor="end">${axisMoney(v)}</text>`).join('');
+  }
+
+  function renderCats(list) {
+    const box = $('cats');
+    if (!list.length) { box.innerHTML = emptyMsg('No expenses this month.'); return; }
+    const sums = {};
+    // Hand-typed names: "Credit card" and "credit  CARD" are the same category
+    for (const e of list) {
+      const c = String(catName(e.cat) || 'No category').trim().replace(/\s+/g, ' ').toUpperCase();
+      sums[c] = (sums[c] || 0) + e.amount;
+    }
+    const total = sumFor(list).out;
+    const sorted = Object.entries(sums).sort((a, b) => b[1] - a[1]);
+    const rows = sorted.length > 5 ? sorted.slice(0, 4) : sorted;
+    if (sorted.length > 5) rows.push([`${sorted.length - 4} others`, sorted.slice(4).reduce((n, r) => n + r[1], 0)]);
+    const max = Math.max(...rows.map((r) => r[1]));
+    box.innerHTML = '<ul class="cat-rows">' + rows.map(([name, v]) =>
+      `<li><span class="cat-name">${esc(name)}</span><span class="cat-track"><i style="width:${v / max * 100}%"></i></span><b>${money.format(v)}</b><small>${pct(v, total)}</small></li>`).join('') + '</ul>';
+  }
+
+  function renderMonths() {
+    const box = $('months');
+    const data = [];
+    for (let i = 5; i >= 0; i--) {
+      const d = new Date(viewY, viewM - i, 1);
+      data.push({ name: MONTHS[d.getMonth()], year: d.getFullYear(), ...sumFor(inMonth(monthKey(viewY, viewM - i))) });
+    }
+    const top = Math.max(...data.flatMap((m) => [m.inc, m.out, m.inv]));
+    if (!top) { box.innerHTML = emptyMsg('No transactions in these months.'); return; }
+    const W = box.clientWidth, H = box.clientHeight, L = 42, R = 8, T = 8, B = 18;
+    const max = niceMax(top), gw = (W - L - R) / 6, bw = Math.min(16, Math.floor((gw * .76 - 4) / 3));
+    const y = (v) => H - B - v / max * (H - T - B);
+    const bar = (v, bx, color) => {
+      if (!v) return '';
+      const h = Math.max(1, y(0) - y(v)), r = Math.min(4, h, bw / 2);
+      return `<path fill="var(${color})" d="M${bx} ${y(0)}v${-(h - r)}q0 ${-r} ${r} ${-r}h${bw - 2 * r}q${r} 0 ${r} ${r}v${h - r}z"/>`;
+    };
+    box.innerHTML = `<svg width="${W}" height="${H}" role="img" aria-label="${data.map((m) => `${m.name}: income ${money.format(m.inc)}, expenses ${money.format(m.out)}, invested ${money.format(m.inv)}`).join('. ')}">` +
+      yAxis(max, y, L, W - R) + data.map((m, i) => {
+        const x0 = L + gw * i + (gw - bw * 3 - 4) / 2;
+        return `<rect class="hit" data-i="${i}" x="${L + gw * i}" y="0" width="${gw}" height="${H}"/>` +
+          `<g pointer-events="none">${bar(m.inc, x0, '--pos')}${bar(m.out, x0 + bw + 2, '--neg')}${bar(m.inv, x0 + 2 * bw + 4, '--inv')}</g>` +
+          `<text x="${L + gw * (i + .5)}" y="${H - 3}" text-anchor="middle" pointer-events="none">${m.name.slice(0, 3)}</text>`;
+      }).join('') + '</svg>';
+    box.onpointermove = box.onpointerdown = (ev) => {
+      const hit = ev.target.closest('.hit');
+      if (!hit) { hideTip(); return; }
+      const m = data[hit.dataset.i];
+      showTip(ev, `${m.name} ${m.year}`, [['Income', m.inc, '--pos'], ['Expenses', m.out, '--neg'], ['Invested', m.inv, '--inv']]);
+    };
+    box.onpointerleave = hideTip;
+  }
+
+  function showTip(ev, title, rows) {
+    const tip = $('tip');
+    if (!rows.length) { hideTip(); return; }
+    tip.innerHTML = `<p>${title}</p>` + rows.map((r) => `<div><i style="background:var(${r[2]})"></i>${r[0]}<b>${money.format(r[1])}</b></div>`).join('');
+    tip.hidden = false;
+    const w = tip.offsetWidth, h = tip.offsetHeight;
+    const left = ev.clientX + 14 + w > innerWidth - 8 ? ev.clientX - w - 14 : ev.clientX + 14;
+    tip.style.left = Math.max(8, left) + 'px';
+    tip.style.top = Math.max(8, ev.clientY - h - 12) + 'px';
+  }
+  function hideTip() { $('tip').hidden = true; }
+
+  // Charts are drawn at their real size, and the calendar page starts right under the fixed header
+  let chartW = 0, chartH = 0;
+  new ResizeObserver(() => {
+    const w = $('pace').clientWidth, h = $('pace').clientHeight;
+    if (w === chartW && h === chartH) return;
+    chartW = w; chartH = h;
+    renderCharts();
+  }).observe($('pace'));
+  const head = document.querySelector('.top');
+  const setHead = () => document.documentElement.style.setProperty('--head', head.offsetHeight + 'px');
+  setHead();
+  new ResizeObserver(setHead).observe(head);
+  $('toCalendar').addEventListener('click', () => $('calPage').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }));
+  window.addEventListener('scroll', hideTip, { passive: true });
+  // Always open on the charts
+  if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
 
   // ---------- Day sheet ----------
   let lastFocus = null;
@@ -206,19 +380,12 @@
     }
   }
 
-  function fillCats(type, selected = '') {
-    const sel = $('cat');
-    sel.innerHTML = '<option value="">No category</option>' +
-      CATS[type].map((c) => `<option${c === selected ? ' selected' : ''}>${c}</option>`).join('');
-  }
-
   function currentType() { return Object.keys(TYPES).find((t) => $(TYPES[t].radio).checked) || 'out'; }
 
   function resetForm() {
     editingId = null;
     $('entryForm').reset();
     $('typeOut').checked = true;
-    fillCats('out');
     $('saveBtn').textContent = 'Add';
     $('cancelEdit').hidden = true;
   }
@@ -228,7 +395,7 @@
     if (!e) return;
     editingId = id;
     $(TYPES[e.type].radio).checked = true;
-    fillCats(e.type, catName(e.cat));
+    $('cat').value = catName(e.cat) || '';
     $('amount').value = String(e.amount);
     $('note').value = e.note || '';
     $('saveBtn').textContent = 'Save changes';
@@ -252,7 +419,7 @@
     ev.preventDefault();
     const amount = parseAmount($('amount').value);
     if (!(amount > 0)) { toast('Enter a valid amount'); $('amount').focus(); return; }
-    const data = { type: currentType(), amount, cat: $('cat').value, note: $('note').value.trim() };
+    const data = { type: currentType(), amount, cat: $('cat').value.trim(), note: $('note').value.trim() };
 
     if (editingId) {
       const e = entries.find((x) => x.id === editingId);
@@ -266,7 +433,6 @@
     const keepType = data.type;
     resetForm();
     $(TYPES[keepType].radio).checked = true;
-    fillCats(keepType);
     renderDay();
     render();
     $('amount').focus();
@@ -351,9 +517,6 @@
   $('overlay').addEventListener('click', closeDay);
   $('entryForm').addEventListener('submit', onSubmit);
   $('cancelEdit').addEventListener('click', resetForm);
-  $('typeOut').addEventListener('change', () => fillCats('out'));
-  $('typeIn').addEventListener('change', () => fillCats('in'));
-  $('typeInv').addEventListener('change', () => fillCats('inv'));
 
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && !$('sheet').hidden) closeDay();
