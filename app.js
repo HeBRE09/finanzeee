@@ -481,32 +481,40 @@
     }
   }
 
-  // Saved comments the user removed from the list; the transactions keep their comment
-  const HIDDEN_KEY = 'finanzeee.hiddenComments.v1';
-  let hiddenComments = new Set();
-  try { hiddenComments = new Set(JSON.parse(localStorage.getItem(HIDDEN_KEY) || '[]')); } catch {}
-  function setCommentHidden(key, hide) {
-    if (hiddenComments.has(key) === hide) return;
-    if (hide) hiddenComments.add(key); else hiddenComments.delete(key);
-    localStorage.setItem(HIDDEN_KEY, JSON.stringify([...hiddenComments]));
+  // Saved categories and comments the user removed from the lists; the transactions keep theirs
+  function hiddenList(storeKey) {
+    let keys = new Set();
+    try { keys = new Set(JSON.parse(localStorage.getItem(storeKey) || '[]')); } catch {}
+    return {
+      has: (key) => keys.has(key),
+      set(key, hide) {
+        if (keys.has(key) === hide) return;
+        if (hide) keys.add(key); else keys.delete(key);
+        localStorage.setItem(storeKey, JSON.stringify([...keys]));
+      }
+    };
   }
+  const hiddenCats = hiddenList('finanzeee.hiddenCategories.v1');
+  const hiddenComments = hiddenList('finanzeee.hiddenComments.v1');
 
   function renderPicks() {
-    renderPickList($('cat'), $('catPicks'), (e) => catName(e.cat));
-    renderPickList($('note'), $('notePicks'), (e) => e.note, hiddenComments, (key, name) => {
-      setCommentHidden(key, true);
-      if (textKey($('note').value) === key) $('note').value = '';
-      renderPicks();
-      toast(`"${name}" removed · tap to undo`, () => { setCommentHidden(key, false); renderPicks(); });
-    });
+    renderPickList($('cat'), $('catPicks'), (e) => catName(e.cat), hiddenCats);
+    renderPickList($('note'), $('notePicks'), (e) => e.note, hiddenComments);
+  }
+
+  function removePick(input, hidden, key, name) {
+    hidden.set(key, true);
+    if (textKey(input.value) === key) input.value = '';
+    renderPicks();
+    toast(`"${name}" removed · tap to undo`, () => { hidden.set(key, false); renderPicks(); });
   }
 
   // Texts already used for this type of entry, most used first, ready to pick again
-  function renderPickList(input, box, textOf, hidden, onRemove) {
+  function renderPickList(input, box, textOf, hidden) {
     const used = new Map();
     for (const e of entries) {
       const key = textKey(textOf(e));
-      if (e.type !== currentType() || !key || (hidden && hidden.has(key))) continue;
+      if (e.type !== currentType() || !key || hidden.has(key)) continue;
       const u = used.get(key) || { name: String(textOf(e)).trim(), count: 0 };
       u.count++;
       used.set(key, u);
@@ -522,13 +530,12 @@
       b.textContent = u.name;
       b.setAttribute('aria-pressed', String(key === typed));
       b.addEventListener('click', () => { input.value = key === typed ? '' : u.name; renderPicks(); });
-      if (!onRemove) { box.appendChild(b); continue; }
       const x = document.createElement('button');
       x.type = 'button';
       x.className = 'pick-x';
       x.textContent = '×';
-      x.setAttribute('aria-label', `Remove ${u.name} from saved comments`);
-      x.addEventListener('click', () => onRemove(key, u.name));
+      x.setAttribute('aria-label', `Remove ${u.name} from the list`);
+      x.addEventListener('click', () => removePick(input, hidden, key, u.name));
       const pair = document.createElement('span');
       pair.className = 'pick-pair';
       pair.append(b, x);
@@ -581,11 +588,14 @@
 
     if (editingId) {
       const e = entries.find((x) => x.id === editingId);
-      if (e && textKey(e.note) !== textKey(data.note)) setCommentHidden(textKey(data.note), false);
+      if (e && catKey(e.cat) !== catKey(data.cat)) hiddenCats.set(catKey(data.cat), false);
+      if (e && textKey(e.note) !== textKey(data.note)) hiddenComments.set(textKey(data.note), false);
       if (e) Object.assign(e, data);
       toast('Transaction updated');
     } else {
-      setCommentHidden(textKey(data.note), false); // used again, so it is saved again
+      // Used again, so they are saved again
+      hiddenCats.set(catKey(data.cat), false);
+      hiddenComments.set(textKey(data.note), false);
       entries.push({ id: uid(), date: selectedKey, ...data, createdAt: Date.now() });
       toast(`${TYPES[data.type].name} added`);
     }
