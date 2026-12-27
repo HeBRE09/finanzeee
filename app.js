@@ -35,6 +35,7 @@
   // ---------- Profiles ----------
   // Each profile has its own data. The first one (id '') keeps the keys used before profiles existed
   const PROFILES_KEY = 'finanzeee.profiles.v1', PROFILE_KEY = 'finanzeee.profile';
+  const HIDDEN_KEYS = ['finanzeee.hiddenCategories.v1', 'finanzeee.hiddenComments.v1'];
   const profileStore = (key, id) => id ? `${key}.${id}` : key;
   const cleanName = (n) => String(n || '').trim().replace(/\s+/g, ' ').slice(0, 24);
   let profiles = loadProfiles();
@@ -48,9 +49,12 @@
   }
   function addProfile(name, id) {
     const p = { id, name };
-    localStorage.setItem(PROFILES_KEY, JSON.stringify([...profiles, p]));
-    profiles.push(p);
+    saveProfiles([...profiles, p]);
     return p;
+  }
+  function saveProfiles(list) {
+    localStorage.setItem(PROFILES_KEY, JSON.stringify(list));
+    profiles = list;
   }
 
   // ---------- Data ----------
@@ -548,8 +552,8 @@
       }
     };
   }
-  const hiddenCats = hiddenList(profileStore('finanzeee.hiddenCategories.v1', profile && profile.id));
-  const hiddenComments = hiddenList(profileStore('finanzeee.hiddenComments.v1', profile && profile.id));
+  const hiddenCats = hiddenList(profileStore(HIDDEN_KEYS[0], profile && profile.id));
+  const hiddenComments = hiddenList(profileStore(HIDDEN_KEYS[1], profile && profile.id));
 
   // Category and comment fields: type something new, or open the list and choose
   const pickers = [
@@ -772,18 +776,59 @@
     box.innerHTML = '';
     box.hidden = first;
     for (const p of profiles) {
-      const b = document.createElement('button');
-      b.type = 'button';
-      b.className = 'profile-row';
-      b.innerHTML = '<i aria-hidden="true"></i><span><b></b><small></small></span>';
+      const row = document.createElement('div');
+      row.className = 'profile-row';
+      row.innerHTML = `<button type="button" class="profile-go"><i aria-hidden="true"></i><span><b></b><small></small></span></button>
+        <button type="button" class="profile-act"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 013 3L7 19l-4 1 1-4z"/></svg></button>
+        <button type="button" class="profile-act"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6"/></svg></button>`;
+      const [b, edit, del] = row.children;
+      edit.setAttribute('aria-label', `Rename ${p.name}`);
+      del.setAttribute('aria-label', `Delete ${p.name}`);
+      edit.addEventListener('click', () => renameProfile(p, row));
+      del.addEventListener('click', () => deleteProfile(p));
       b.querySelector('i').textContent = [...p.name][0];
       b.querySelector('b').textContent = p.name;
       b.querySelector('small').textContent = countText(load(p.id).length);
-      if (p === profile) b.setAttribute('aria-current', 'true');
+      if (p === profile) { b.setAttribute('aria-current', 'true'); row.classList.add('current'); }
       b.addEventListener('click', () => enterProfile(p));
-      box.appendChild(b);
+      box.appendChild(row);
     }
   }
+
+  function renameProfile(p, row) {
+    row.innerHTML = '<input maxlength="24" autocomplete="off" aria-label="Profile name"><button type="button" class="primary-btn">Save</button>';
+    const [input, ok] = row.children;
+    input.value = p.name;
+    const apply = () => {
+      const name = cleanName(input.value);
+      const error = nameError(name, p);
+      $('profileInfo').textContent = error || 'Profile renamed';
+      if (error) return;
+      p.name = name;
+      saveProfiles(profiles);
+      if (p === profile) $('profileNow').textContent = name;
+      renderProfiles();
+    };
+    ok.addEventListener('click', apply);
+    input.addEventListener('keydown', (e) => {
+      if (e.key !== 'Enter' && e.key !== 'Escape') return;
+      e.preventDefault();
+      if (e.key === 'Enter') apply(); else renderProfiles();
+    });
+    input.select();
+  }
+
+  function deleteProfile(p) {
+    if (!confirm(`Delete "${p.name}" and its ${countText(load(p.id).length)}? This cannot be undone.`)) return;
+    saveProfiles(profiles.filter((x) => x !== p));
+    [STORE_KEY, ...HIDDEN_KEYS].forEach((key) => localStorage.removeItem(profileStore(key, p.id)));
+    if (p === profile) { localStorage.removeItem(PROFILE_KEY); location.reload(); return; }
+    renderProfiles();
+    $('profileInfo').textContent = `"${p.name}" deleted`;
+  }
+
+  const nameError = (name, self) => !name ? 'Write a name' :
+    profiles.some((p) => p !== self && textKey(p.name) === textKey(name)) ? 'That profile already exists' : '';
 
   function enterProfile(p) {
     if (p === profile) { $('profileDialog').close(); return; }
@@ -795,8 +840,8 @@
   function createProfile(e) {
     e.preventDefault();
     const name = cleanName($('profileName').value);
-    if (!name) { $('profileInfo').textContent = 'Write a name'; return; }
-    if (profiles.some((p) => textKey(p.name) === textKey(name))) { $('profileInfo').textContent = 'That profile already exists'; return; }
+    const error = nameError(name);
+    if (error) { $('profileInfo').textContent = error; return; }
     enterProfile(addProfile(name, profiles.length ? uid() : ''));
   }
 
