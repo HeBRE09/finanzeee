@@ -107,11 +107,16 @@
     tNet.className = monthTotals.net > 0 ? 'pos' : monthTotals.net < 0 ? 'neg' : '';
 
     // Every month together, so moving between months never hides the full picture
-    const everything = sumFor(entries);
-    $('aIn').textContent = money.format(everything.inc);
-    $('aOut').textContent = money.format(everything.out);
-    $('aInv').textContent = money.format(everything.inv);
-    $('aNet').textContent = (everything.net < 0 ? '−' : '') + money.format(Math.abs(everything.net));
+    const showTotals = (p, s) => {
+      $(p + 'In').textContent = money.format(s.inc);
+      $(p + 'Out').textContent = money.format(s.out);
+      $(p + 'Inv').textContent = money.format(s.inv);
+      $(p + 'Net').textContent = (s.net < 0 ? '−' : '') + money.format(Math.abs(s.net));
+    };
+    showTotals('a', sumFor(entries));
+    // The year on screen starts from zero every January
+    document.querySelectorAll('.stat .yr').forEach((el) => { el.textContent = viewY; });
+    showTotals('y', sumFor(entries.filter((e) => e.date.startsWith(`${viewY}-`))));
 
     fitTotals();
     renderCharts();

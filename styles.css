@@ -380,7 +380,7 @@ form { display: flex; flex-direction: column; gap: 14px; }
   .stat { padding: 10px 8px; border-radius: 12px; }
   .stat p { font-size: 11px; }
   .stat strong { font-size: 16px; margin-top: 2px; }
-  .stat .all { margin-top: 2px; font-size: 10px; }
+  .stat .all { margin-top: 2px; font-size: 10px; white-space: normal; }
   .insights { grid-template-columns: minmax(0, 1fr); gap: 8px; }
   .insights .card { padding: 14px 12px; gap: 10px; }
   .insights .cat-rows { gap: 8px; }
