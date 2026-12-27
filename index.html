@@ -42,6 +42,7 @@
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="5" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="12" cy="19" r="1"/></svg>
         </button>
         <div class="menu-list" id="menuList" hidden>
+          <button id="profileBtn"><small>Profile</small><b id="profileNow"></b></button>
           <button id="pdfBtn">Export PDF</button>
           <button id="exportBtn">Export backup</button>
           <label class="file-btn">Import backup<input type="file" id="importInput" accept="application/json" hidden></label>
@@ -200,6 +201,22 @@
         <button type="button" class="ghost-btn" id="pdfCancel">Cancel</button>
         <button type="submit" class="primary-btn" id="pdfCreate">Create PDF</button>
       </div>
+    </form>
+  </dialog>
+  <dialog class="pdf-dialog profile-dialog" id="profileDialog" aria-labelledby="profileTitle">
+    <form id="profileForm">
+      <h2 id="profileTitle">Choose your profile</h2>
+      <p class="muted" id="profileSub"></p>
+      <div class="profile-list" id="profileList"></div>
+      <label class="field"><span id="profileLabel">New profile</span>
+        <span class="profile-new"><input id="profileName" maxlength="24" autocomplete="off"><button type="submit" class="primary-btn">Create</button></span>
+      </label>
+      <div class="profile-files" id="profileFiles">
+        <button type="button" class="ghost-btn" id="exportAll">Export all</button>
+        <label class="ghost-btn" tabindex="-1">Import<input type="file" id="importAll" accept="application/json" aria-label="Import profiles"></label>
+      </div>
+      <p class="muted" id="profileInfo" role="status"></p>
+      <button type="button" class="ghost-btn" id="profileClose">Close</button>
     </form>
   </dialog>
   <div class="tip" id="tip" hidden></div>

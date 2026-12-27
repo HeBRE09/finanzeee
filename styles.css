@@ -309,6 +309,26 @@ form { display: flex; flex-direction: column; gap: 14px; }
 .pdf-dialog h2 + .muted { margin-top: -8px; }
 .pdf-dialog input { width: 100%; min-width: 0; }
 .pdf-dialog .form-actions .ghost-btn { height: 48px; }
+.menu-list #profileBtn { display: flex; flex-direction: column; gap: 2px; border-bottom: 1px solid var(--line); border-radius: 8px 8px 0 0; }
+.menu-list #profileBtn small { font-size: 11px; color: var(--muted); }
+.menu-list #profileBtn b { max-width: 200px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.profile-dialog.must::backdrop { background: #0B0F14; }
+:root[data-theme="light"] .profile-dialog.must::backdrop { background: #F2F2F7; }
+.profile-list { display: flex; flex-direction: column; gap: 8px; max-height: 264px; overflow-y: auto; }
+.profile-row { display: flex; align-items: center; gap: 12px; flex-shrink: 0; min-height: 60px; padding: 0 12px; text-align: left; border: 1px solid var(--line); border-radius: 12px; background: var(--cell); }
+.profile-row:hover { border-color: var(--line-hover); }
+.profile-row[aria-current] { border-color: var(--focus); }
+.profile-row i { flex: none; width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; background: var(--accent); color: #0B0F14; font-style: normal; font-weight: 700; }
+.profile-row span { min-width: 0; }
+.profile-row b { display: block; font-size: 15px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.profile-row small { font-size: 12px; color: var(--muted); }
+.profile-new { display: flex; gap: 8px; }
+.profile-new .primary-btn { height: 46px; padding: 0 18px; }
+.profile-files { display: flex; gap: 8px; }
+.profile-files .ghost-btn { flex: 1; display: flex; align-items: center; justify-content: center; position: relative; cursor: pointer; }
+.profile-files input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.profile-files label:focus-within { border-color: var(--focus); }
+#profileInfo:empty { display: none; }
 .primary-btn:disabled { opacity: .4; cursor: default; }
 
 .toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%) translateY(20px); background: var(--text); color: var(--bg); padding: 12px 18px; border-radius: 12px; font-size: 14px; font-weight: 500; opacity: 0; pointer-events: none; transition: .2s; z-index: 60; }

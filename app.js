@@ -32,16 +32,37 @@
   // Day cells: the $ goes in its own span so phones can hide it and fit the full amount
   const cellMoney = (n) => compact(n).replace('$', '<span class="cur">$</span>');
 
-  // ---------- Data ----------
-  let entries = load();
+  // ---------- Profiles ----------
+  // Each profile has its own data. The first one (id '') keeps the keys used before profiles existed
+  const PROFILES_KEY = 'finanzeee.profiles.v1', PROFILE_KEY = 'finanzeee.profile';
+  const profileStore = (key, id) => id ? `${key}.${id}` : key;
+  const cleanName = (n) => String(n || '').trim().replace(/\s+/g, ' ').slice(0, 24);
+  let profiles = loadProfiles();
+  let profile = profiles.find((p) => p.id === localStorage.getItem(PROFILE_KEY)) || null;
 
-  function load() {
+  function loadProfiles() {
     try {
-      const raw = JSON.parse(localStorage.getItem(STORE_KEY) || '[]');
+      const raw = JSON.parse(localStorage.getItem(PROFILES_KEY) || '[]');
+      return Array.isArray(raw) ? raw.filter((p) => p && typeof p.id === 'string' && cleanName(p.name)) : [];
+    } catch { return []; }
+  }
+  function addProfile(name, id) {
+    const p = { id, name };
+    localStorage.setItem(PROFILES_KEY, JSON.stringify([...profiles, p]));
+    profiles.push(p);
+    return p;
+  }
+
+  // ---------- Data ----------
+  let entries = profile || !profiles.length ? load() : [];
+
+  function load(id = profile ? profile.id : '') {
+    try {
+      const raw = JSON.parse(localStorage.getItem(profileStore(STORE_KEY, id)) || '[]');
       return Array.isArray(raw) ? raw.filter(validEntry) : [];
     } catch { return []; }
   }
-  function save() { localStorage.setItem(STORE_KEY, JSON.stringify(entries)); }
+  function save(list = entries, id = profile.id) { localStorage.setItem(profileStore(STORE_KEY, id), JSON.stringify(list)); }
   function validEntry(e) {
     return e && typeof e.id === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(e.date) &&
       ['in', 'out', 'inv'].includes(e.type) && Number.isFinite(e.amount) && e.amount > 0;
@@ -527,8 +548,8 @@
       }
     };
   }
-  const hiddenCats = hiddenList('finanzeee.hiddenCategories.v1');
-  const hiddenComments = hiddenList('finanzeee.hiddenComments.v1');
+  const hiddenCats = hiddenList(profileStore('finanzeee.hiddenCategories.v1', profile && profile.id));
+  const hiddenComments = hiddenList(profileStore('finanzeee.hiddenComments.v1', profile && profile.id));
 
   // Category and comment fields: type something new, or open the list and choose
   const pickers = [
@@ -692,13 +713,107 @@
 
   // ---------- Backup ----------
   function exportData() {
-    const blob = new Blob([JSON.stringify({ app: 'finanzeee', version: 1, exportedAt: new Date().toISOString(), entries }, null, 2)], { type: 'application/json' });
+    const name = profile.name.replace(/[^\p{L}\p{N}]+/gu, '-').toLowerCase();
+    download({ profile: profile.name, entries }, `backup-${name}`);
+    toast('Backup downloaded');
+  }
+
+  function download(data, name) {
+    const blob = new Blob([JSON.stringify({ app: 'finanzeee', version: 1, exportedAt: new Date().toISOString(), ...data }, null, 2)], { type: 'application/json' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
-    a.download = `finanzeee-backup-${keyOf(new Date())}.json`;
+    a.download = `finanzeee-${name}-${keyOf(new Date())}.json`;
     a.click();
     URL.revokeObjectURL(a.href);
-    toast('Backup downloaded');
+  }
+
+  // Adds only what the profile does not have yet
+  function mergeEntries(list, id) {
+    const mine = load(id), ids = new Set(mine.map((e) => e.id));
+    let added = 0;
+    for (const e of list) if (!ids.has(e.id)) { ids.add(e.id); mine.push(e); added++; }
+    save(mine, id);
+    if (profile && profile.id === id) { entries = mine; render(); }
+    return added;
+  }
+
+  // A file with several profiles: same name joins that profile, a new name creates it
+  function importProfiles(list) {
+    let count = 0, added = 0;
+    for (const item of list) {
+      const name = cleanName(item && item.name);
+      if (!name || !Array.isArray(item.entries)) continue;
+      const p = profiles.find((x) => textKey(x.name) === textKey(name)) || addProfile(name, uid());
+      added += mergeEntries(item.entries.filter(validEntry), p.id);
+      count++;
+    }
+    return count ? `${count} ${count === 1 ? 'profile' : 'profiles'} · ${countText(added)} imported` : 'The file has no valid profiles';
+  }
+  const countText = (n) => `${n} ${n === 1 ? 'transaction' : 'transactions'}`;
+
+  function openProfiles() {
+    renderProfiles();
+    $('profileInfo').textContent = '';
+    $('profileName').value = '';
+    $('profileDialog').classList.toggle('must', !profile);
+    $('profileDialog').showModal();
+  }
+
+  function renderProfiles() {
+    const first = !profiles.length, old = first && entries.length;
+    $('profileTitle').textContent = first ? 'Create your profile' : 'Choose your profile';
+    $('profileSub').textContent = old ? `Your ${countText(entries.length)} will be saved in it` : first ? 'You will stay in it until you change it' : 'Each profile has its own data';
+    $('profileLabel').textContent = first ? 'Your name' : 'New profile';
+    $('profileClose').hidden = !profile;
+    $('exportAll').hidden = first;
+    // Old data needs an owner before other profiles arrive
+    $('profileFiles').hidden = !!old;
+    const box = $('profileList');
+    box.innerHTML = '';
+    box.hidden = first;
+    for (const p of profiles) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'profile-row';
+      b.innerHTML = '<i aria-hidden="true"></i><span><b></b><small></small></span>';
+      b.querySelector('i').textContent = [...p.name][0];
+      b.querySelector('b').textContent = p.name;
+      b.querySelector('small').textContent = countText(load(p.id).length);
+      if (p === profile) b.setAttribute('aria-current', 'true');
+      b.addEventListener('click', () => enterProfile(p));
+      box.appendChild(b);
+    }
+  }
+
+  function enterProfile(p) {
+    if (p === profile) { $('profileDialog').close(); return; }
+    localStorage.setItem(PROFILE_KEY, p.id);
+    // Start clean so nothing from the other profile stays on screen
+    location.reload();
+  }
+
+  function createProfile(e) {
+    e.preventDefault();
+    const name = cleanName($('profileName').value);
+    if (!name) { $('profileInfo').textContent = 'Write a name'; return; }
+    if (profiles.some((p) => textKey(p.name) === textKey(name))) { $('profileInfo').textContent = 'That profile already exists'; return; }
+    enterProfile(addProfile(name, profiles.length ? uid() : ''));
+  }
+
+  function importAll(file) {
+    const reader = new FileReader();
+    reader.onload = () => {
+      let msg = 'Could not read the file';
+      try {
+        const parsed = JSON.parse(reader.result);
+        if (Array.isArray(parsed.profiles)) msg = importProfiles(parsed.profiles);
+        else if (parsed.profile && Array.isArray(parsed.entries)) msg = importProfiles([{ name: parsed.profile, entries: parsed.entries }]);
+        else msg = 'This backup has no profile name. Enter a profile and use Import backup in the menu';
+      } catch {}
+      renderProfiles();
+      $('profileInfo').textContent = msg;
+    };
+    reader.readAsText(file);
   }
 
   function importData(file) {
@@ -706,13 +821,12 @@
     reader.onload = () => {
       try {
         const parsed = JSON.parse(reader.result);
+        if (Array.isArray(parsed.profiles)) { toast(importProfiles(parsed.profiles)); return; }
+        const from = cleanName(parsed.profile);
+        if (from && textKey(from) !== textKey(profile.name) && !confirm(`This backup is from "${from}". Add it to "${profile.name}"?`)) return;
         const list = (Array.isArray(parsed) ? parsed : parsed.entries || []).filter(validEntry);
         if (!list.length) { toast('The file has no valid transactions'); return; }
-        const ids = new Set(entries.map((e) => e.id));
-        let added = 0;
-        for (const e of list) if (!ids.has(e.id)) { entries.push(e); added++; }
-        save(); render();
-        toast(`${added} ${added === 1 ? 'transaction' : 'transactions'} imported`);
+        toast(`${countText(mergeEntries(list, profile.id))} imported`);
       } catch { toast('Could not read the file'); }
     };
     reader.readAsText(file);
@@ -1222,6 +1336,20 @@
     e.target.value = '';
   });
 
+  $('profileBtn').addEventListener('click', () => { menuList.hidden = true; menuBtn.setAttribute('aria-expanded', 'false'); openProfiles(); });
+  $('profileForm').addEventListener('submit', createProfile);
+  $('profileClose').addEventListener('click', () => $('profileDialog').close());
+  // Without a profile there is nowhere to save, so the question stays
+  $('profileDialog').addEventListener('close', () => { if (!profile) $('profileDialog').showModal(); });
+  $('exportAll').addEventListener('click', () => {
+    download({ profiles: profiles.map((p) => ({ name: p.name, entries: load(p.id) })) }, 'all-profiles');
+    $('profileInfo').textContent = 'All profiles downloaded';
+  });
+  $('importAll').addEventListener('change', (e) => {
+    if (e.target.files[0]) importAll(e.target.files[0]);
+    e.target.value = '';
+  });
+
   // Deslizar para cambiar de mes en móvil
   let touchX = null;
   const cal = document.querySelector('.calendar');
@@ -1239,6 +1367,7 @@
   }
 
   render();
+  if (profile) $('profileNow').textContent = profile.name; else openProfiles();
 
   // On phones the charts wait above: scroll up to see them
   if (matchMedia('(max-width: 720px)').matches) {
