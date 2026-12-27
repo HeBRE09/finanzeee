@@ -221,13 +221,13 @@
   function renderFlow(s) {
     const box = $('flow');
     if (!s.inc) { box.innerHTML = emptyMsg('Add your income to see where it goes.'); return; }
-    const over = s.net < 0;
+    const over = s.net < 0, share = (v) => `${+(v / s.inc * 100).toFixed(1)}%`;
     const parts = [['Spent', s.out, '--neg'], ['Invested', s.inv, '--inv']];
     if (!over) parts.push(['Left', s.net, '--pos']);
     box.innerHTML =
       `<div class="flow-bar" aria-hidden="true">${parts.filter((p) => p[1] > 0).map((p) => `<i style="flex:${p[1]} 1 0;background:var(${p[2]})"></i>`).join('')}</div>` +
-      `<div class="flow-key">${parts.map((p) => `<div><span><i style="background:var(${p[2]})"></i>${p[0]} <small>${pct(p[1], s.inc)}</small></span><b>${money.format(p[1])}</b></div>`).join('')}` +
-      (over ? `<div><span>Over income</span><b>${money.format(-s.net)}</b></div>` : '') + '</div>';
+      `<div class="flow-key">${parts.map((p) => `<div><span><i style="background:var(${p[2]})"></i>${p[0]}</span><b>${share(p[1])}</b><small>${money.format(p[1])}</small></div>`).join('')}` +
+      (over ? `<div><span>Over income</span><b>${share(-s.net)}</b><small>${money.format(-s.net)}</small></div>` : '') + '</div>';
   }
 
   // Running total of expenses, one value per day of the period
@@ -530,20 +530,38 @@
   const hiddenCats = hiddenList('finanzeee.hiddenCategories.v1');
   const hiddenComments = hiddenList('finanzeee.hiddenComments.v1');
 
-  function renderPicks() {
-    renderPickList($('cat'), $('catPicks'), (e) => catName(e.cat), hiddenCats);
-    renderPickList($('note'), $('notePicks'), (e) => e.note, hiddenComments);
+  // Category and comment fields: type something new, or open the list and choose
+  const pickers = [
+    { input: $('cat'), box: $('catPicks'), textOf: (e) => catName(e.cat), hidden: hiddenCats },
+    { input: $('note'), box: $('notePicks'), textOf: (e) => e.note, hidden: hiddenComments }
+  ];
+  for (const p of pickers) {
+    p.root = p.input.closest('.pick');
+    p.arrow = p.root.querySelector('.pick-arrow');
+    p.open = false;
+    const openList = (all) => { closePicks(p); p.open = true; p.all = all; renderPickList(p); };
+    p.arrow.addEventListener('click', () => p.open ? closePicks() : openList(true));
+    p.input.addEventListener('focus', () => { if (!p.open) openList(true); });
+    p.input.addEventListener('input', () => openList(false));
+    p.root.addEventListener('focusout', (e) => { if (e.relatedTarget && !p.root.contains(e.relatedTarget)) closePicks(); });
   }
+  document.addEventListener('pointerdown', (e) => { if (!e.target.closest('.pick, .toast')) closePicks(); });
 
-  function removePick(input, hidden, key, name) {
-    hidden.set(key, true);
-    if (textKey(input.value) === key) input.value = '';
+  function closePicks(except) {
+    for (const p of pickers) if (p.open && p !== except) { p.open = false; renderPickList(p); }
+  }
+  function renderPicks() { pickers.forEach(renderPickList); }
+
+  function removePick(p, key, name) {
+    p.hidden.set(key, true);
+    if (textKey(p.input.value) === key) p.input.value = '';
     renderPicks();
-    toast(`"${name}" removed · tap to undo`, () => { hidden.set(key, false); renderPicks(); });
+    toast(`"${name}" removed · tap to undo`, () => { p.hidden.set(key, false); renderPicks(); });
   }
 
-  // Texts already used for this type of entry, most used first, ready to pick again
-  function renderPickList(input, box, textOf, hidden) {
+  // Texts already used for this type of entry, most used first
+  function renderPickList(p) {
+    const { input, box, textOf, hidden } = p;
     const used = new Map();
     for (const e of entries) {
       const key = textKey(textOf(e));
@@ -554,25 +572,30 @@
     }
     const typed = textKey(input.value);
     const picks = [...used].sort((a, b) => b[1].count - a[1].count || a[0].localeCompare(b[0]))
-      .filter(([key]) => !typed || used.has(typed) || key.includes(typed)).slice(0, 12);
+      .filter(([key]) => p.all || !typed || used.has(typed) || key.includes(typed));
+    if (!used.size) p.open = false;
+    p.arrow.hidden = !used.size;
+    p.arrow.setAttribute('aria-expanded', String(p.open));
     box.innerHTML = '';
-    box.hidden = !picks.length;
+    box.hidden = !p.open || !picks.length;
+    if (box.hidden) return;
     for (const [key, u] of picks) {
       const b = document.createElement('button');
       b.type = 'button';
+      b.className = 'pick-name';
       b.textContent = u.name;
       b.setAttribute('aria-pressed', String(key === typed));
-      b.addEventListener('click', () => { input.value = key === typed ? '' : u.name; renderPicks(); });
+      b.addEventListener('click', () => { input.value = key === typed ? '' : u.name; closePicks(); });
       const x = document.createElement('button');
       x.type = 'button';
       x.className = 'pick-x';
       x.textContent = '×';
       x.setAttribute('aria-label', `Remove ${u.name} from the list`);
-      x.addEventListener('click', () => removePick(input, hidden, key, u.name));
-      const pair = document.createElement('span');
-      pair.className = 'pick-pair';
-      pair.append(b, x);
-      box.appendChild(pair);
+      x.addEventListener('click', () => removePick(p, key, u.name));
+      const row = document.createElement('div');
+      row.className = 'pick-row';
+      row.append(b, x);
+      box.appendChild(row);
     }
   }
 
@@ -1172,12 +1195,11 @@
   $('overlay').addEventListener('click', closeDay);
   $('entryForm').addEventListener('submit', onSubmit);
   $('cancelEdit').addEventListener('click', resetForm);
-  $('cat').addEventListener('input', renderPicks);
-  $('note').addEventListener('input', renderPicks);
   Object.values(TYPES).forEach((t) => $(t.radio).addEventListener('change', renderPicks));
 
   document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && !$('sheet').hidden) closeDay();
+    if (e.key !== 'Escape' || $('sheet').hidden) return;
+    if (pickers.some((p) => p.open)) closePicks(); else closeDay();
   });
 
   const menuBtn = $('menuBtn'), menuList = $('menuList');

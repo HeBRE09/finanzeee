@@ -67,7 +67,7 @@
         </div>
       </div>
       <div class="card">
-        <div class="card-head"><h2>Where your income went</h2><span class="range-text" id="rangeText"></span></div>
+        <div class="card-head"><h2>% of your income</h2><span class="range-text" id="rangeText"></span></div>
         <div id="flow"></div>
       </div>
       <div class="card">
@@ -161,17 +161,23 @@
         <div class="amount-wrap"><b>$</b><input id="amount" inputmode="decimal" placeholder="0.00" required></div>
       </label>
 
-      <label class="field">
-        <span>Category (optional)</span>
-        <input id="cat" maxlength="40">
-      </label>
-      <div class="cat-picks" id="catPicks" role="group" aria-label="Saved categories" hidden></div>
+      <div class="field pick" id="catPick">
+        <label for="cat">Category (optional)</label>
+        <div class="pick-box">
+          <input id="cat" maxlength="40">
+          <button type="button" class="pick-arrow" aria-label="Saved categories" aria-expanded="false"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
+        </div>
+        <div class="pick-list" id="catPicks" role="group" aria-label="Saved categories" hidden></div>
+      </div>
 
-      <label class="field">
-        <span>Comment (optional)</span>
-        <input id="note" maxlength="80" placeholder="E.g. bank name">
-      </label>
-      <div class="cat-picks" id="notePicks" role="group" aria-label="Saved comments" hidden></div>
+      <div class="field pick" id="notePick">
+        <label for="note">Comment (optional)</label>
+        <div class="pick-box">
+          <input id="note" maxlength="80" placeholder="E.g. bank name">
+          <button type="button" class="pick-arrow" aria-label="Saved comments" aria-expanded="false"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
+        </div>
+        <div class="pick-list" id="notePicks" role="group" aria-label="Saved comments" hidden></div>
+      </div>
 
       <div class="form-actions">
         <button type="button" class="ghost-btn" id="cancelEdit" hidden>Cancel</button>
