@@ -44,6 +44,8 @@
 }
 
 * { box-sizing: border-box; }
+/* Phones: scroll only, no pinch or double-tap zoom */
+@media (pointer: coarse) { html { touch-action: pan-x pan-y; } }
 html, body { margin: 0; background: var(--bg); color: var(--text); font-family: Inter, system-ui, sans-serif; text-transform: uppercase; }
 button, input, select { font: inherit; color: inherit; text-transform: inherit; }
 button { cursor: pointer; }
