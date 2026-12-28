@@ -509,16 +509,45 @@
     renderDay();
     $('overlay').hidden = false;
     $('sheet').hidden = false;
+    document.documentElement.classList.add('day-open');
+    placeSheet();
     setTimeout(() => $('amount').focus(), 50);
   }
 
   function closeDay() {
     $('overlay').hidden = true;
     $('sheet').hidden = true;
+    document.documentElement.classList.remove('day-open');
     selectedKey = null;
     editingId = null;
     if (lastFocus && document.contains(lastFocus)) lastFocus.focus();
   }
+
+  // While the day window is open nothing behind it moves; only its own content scrolls, when it does not fit
+  let dragY = 0;
+  document.addEventListener('touchstart', (e) => { dragY = e.touches[0].clientY; }, { passive: true });
+  document.addEventListener('touchmove', (e) => {
+    if ($('sheet').hidden || !e.cancelable) return;
+    const y = e.touches[0].clientY, down = y > dragY;
+    dragY = y;
+    for (let el = e.target; $('sheet').contains(el); el = el.parentElement) {
+      if (!/auto|scroll/.test(getComputedStyle(el).overflowY)) continue;
+      if (down ? el.scrollTop > 0 : el.scrollTop + el.clientHeight < el.scrollHeight - 1) return;
+    }
+    e.preventDefault();
+  }, { passive: false });
+
+  // Keeps the day window above the phone's keyboard, so every field and button stays in reach
+  function placeSheet() {
+    const v = window.visualViewport;
+    if (!v || $('sheet').hidden) return;
+    const gap = document.documentElement.clientHeight - v.height, keyboard = v.scale < 1.05 && gap > 80;
+    const set = (name, px) => { if (keyboard) $('sheet').style.setProperty(name, Math.round(px) + 'px'); else $('sheet').style.removeProperty(name); };
+    set('--seen', v.height);
+    set('--seen-top', v.offsetTop);
+    set('--keys', Math.max(0, gap - v.offsetTop));
+  }
+  if (window.visualViewport) ['resize', 'scroll'].forEach((t) => window.visualViewport.addEventListener(t, placeSheet));
 
   function renderDay() {
     renderPicks();
@@ -604,19 +633,17 @@
     toast(`"${name}" removed · tap to undo`, () => { p.hidden.set(key, false); renderPicks(); });
   }
 
-  // Texts already used for this type of entry, most used first
+  // Texts already used for this type of entry, in alphabetical order
   function renderPickList(p) {
     const { input, box, textOf, hidden } = p;
     const used = new Map();
     for (const e of entries) {
       const key = textKey(textOf(e));
-      if (e.type !== currentType() || !key || hidden.has(key)) continue;
-      const u = used.get(key) || { name: String(textOf(e)).trim(), count: 0 };
-      u.count++;
-      used.set(key, u);
+      if (e.type !== currentType() || !key || hidden.has(key) || used.has(key)) continue;
+      used.set(key, { name: String(textOf(e)).trim() });
     }
     const typed = textKey(input.value);
-    const picks = [...used].sort((a, b) => b[1].count - a[1].count || a[0].localeCompare(b[0]))
+    const picks = [...used].sort((a, b) => a[0].localeCompare(b[0], undefined, { numeric: true }))
       .filter(([key]) => p.all || !typed || used.has(typed) || key.includes(typed));
     if (!used.size) p.open = false;
     p.arrow.hidden = !used.size;

@@ -611,3 +611,9 @@ html, body { text-transform:none; }
 :root[data-theme="light"] .day.d-out { background:#FFE6EA; border-color:#F7A6B3; }
 :root[data-theme="light"] .day.d-inv { background:#DFF0FF; border-color:#8CC5F2; }
 :root[data-theme="light"] .day.today { background:var(--accent); border-color:#2FAE10; }
+
+/* Day window open: the page behind stays still, and the window sits above the keyboard */
+.day-open, .day-open body { overflow:hidden; overscroll-behavior:none; }
+.overlay { touch-action:none; }
+.sheet { overscroll-behavior:contain; top:calc(var(--seen-top,0px) + var(--seen,100dvh) / 2); max-height:min(600px,calc(var(--seen,100dvh) * .9)); }
+@media (max-width:720px) { .sheet { top:auto; bottom:var(--keys,0px); max-height:min(62dvh,calc(var(--seen,100dvh) - 8px)); } }
