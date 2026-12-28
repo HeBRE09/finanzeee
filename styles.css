@@ -617,3 +617,53 @@ html, body { text-transform:none; }
 .overlay { touch-action:none; }
 .sheet { overscroll-behavior:contain; top:calc(var(--seen-top,0px) + var(--seen,100dvh) / 2); max-height:min(600px,calc(var(--seen,100dvh) * .9)); }
 @media (max-width:720px) { .sheet { top:auto; bottom:var(--keys,0px); max-height:min(62dvh,calc(var(--seen,100dvh) - 8px)); } }
+
+/* Category icons */
+.ci { display:inline-grid; place-items:center; width:20px; height:20px; border-radius:6px; flex:none; color:#0B0F14; font-size:11px; font-weight:700; line-height:1; }
+.ci svg, .free-chip svg { width:68%; height:68%; fill:none; stroke:currentColor; stroke-width:2.4; stroke-linecap:round; stroke-linejoin:round; }
+.cat-name .ci, .pick-name .ci { margin-right:7px; vertical-align:middle; }
+.entry .ci { width:28px; height:28px; border-radius:8px; font-size:14px; }
+.day .marks { position:absolute; top:5px; right:5px; display:flex; gap:3px; }
+.day { position:relative; }
+.day .marks .ci { width:18px; height:18px; border-radius:5px; font-size:10px; }
+.tight .day .marks { top:3px; right:3px; }
+.tight .day .marks .ci { width:15px; height:15px; border-radius:4px; font-size:9px; }
+
+/* Days without expenses */
+.ci.free { background:none; color:var(--pos); }
+.ci.free svg { width:90%; height:90%; stroke-width:3; }
+.day.today .ci.free { color:#0A4A00; }
+.cal-name { display:flex; align-items:center; gap:10px; min-width:0; }
+.free-chip { display:inline-flex; align-items:center; gap:5px; padding:3px 9px; border-radius:99px; font-size:11px; font-weight:600; white-space:nowrap; color:var(--pos); background:color-mix(in srgb,var(--pos) 14%,transparent); }
+:root[data-theme="light"] .free-chip { color:#00591A; background:rgba(255,255,255,.7); }
+.free-chip svg { width:12px; height:12px; stroke-width:3.2; }
+.free-row { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px; }
+.free-row small { display:block; font-size:11px; color:var(--muted); }
+.free-row b { font-size:20px; font-weight:700; white-space:nowrap; }
+
+/* Heat: the more spent, the stronger the red */
+.h1 { --heat:14%; } .h2 { --heat:28%; } .h3 { --heat:44%; } .h4 { --heat:64%; }
+.day.heat:not(.today), .scale i { background:color-mix(in srgb,#E0304A var(--heat),var(--cell)); border-color:color-mix(in srgb,#FF5468 calc(var(--heat) + 12%),var(--cell)); }
+.day.heat:not(.today):hover { background:color-mix(in srgb,#E0304A calc(var(--heat) + 8%),var(--cell)); }
+.day.heat:not(.today) .neg { color:#FFC2CA; text-shadow:none; }
+.day:is(.h3,.h4):not(.today) :is(.neg,.net) { color:#FFF; }
+.day:is(.h3,.h4):not(.today) .line.pos { color:#8CFF78; text-shadow:none; }
+.day:is(.h3,.h4):not(.today) .line.inv { color:#BDE9FF; text-shadow:none; }
+:root[data-theme="light"] :is(.day.heat:not(.today), .scale i) { background:color-mix(in srgb,#FF4D66 var(--heat),#FFF); border-color:color-mix(in srgb,#E8002A calc(var(--heat) + 8%),#FFF); }
+:root[data-theme="light"] .day.heat:not(.today) .neg { color:#8F0019; }
+:root[data-theme="light"] .day:is(.h3,.h4):not(.today) :is(.neg,.net) { color:#4F000E; }
+:root[data-theme="light"] .day:is(.h2,.h3,.h4):not(.today) .line.pos { color:#003D0C; }
+:root[data-theme="light"] .day:is(.h2,.h3,.h4):not(.today) .line.inv { color:#002F55; }
+.legend .scale { display:inline-flex; gap:2px; }
+.legend .scale i { width:10px; height:10px; border-radius:3px; }
+
+@media (max-width:720px) {
+  .cal-name { gap:7px; }
+  .free-chip { padding:2px 7px; font-size:10px; }
+  .day .marks, .tight .day .marks { top:2px; right:2px; }
+  .day .marks .ci, .tight .day .marks .ci { width:13px; height:13px; border-radius:4px; font-size:8px; }
+  .day .marks .ci + .ci { display:none; }
+  .day:has(.marks) .num { margin-right:12px; }
+  .free-row b { font-size:16px; }
+  .cat-name .ci { width:18px; height:18px; margin-right:5px; }
+}

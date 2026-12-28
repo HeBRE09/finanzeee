@@ -20,6 +20,50 @@
   const textKey = (t) => String(t || '').trim().replace(/\s+/g, ' ').toUpperCase();
   const catKey = (c) => textKey(catName(c));
 
+  // ---------- Category icons ----------
+  // The name decides icon and color, in English or Spanish; any other name gets its first letter and a color of its own
+  const CAT_ICONS = [
+    ['#FFB020', 'GROCERY|GROCERIE|SUPERMARKET|SUPERMERCADO|MERCADO|WALMART|COSTCO|ALDI|PUBLIX', 'M3 4h2l2.5 11h10l2-8H6M9 20h.01M17 20h.01'],
+    ['#D9A066', 'COFFEE|CAFE|STARBUCK', 'M4 9h12v6a5 5 0 01-5 5H9a5 5 0 01-5-5zM16 10h2a2.5 2.5 0 010 5h-2M8 3v2M12 3v2'],
+    ['#FF9147', 'FOOD|COMIDA|RESTAURANT|RESTAURANTE|LUNCH|DINNER|BREAKFAST|ALMUERZO|CENA|DESAYUNO|EATING OUT', 'M7 3v18M4 3v5a3 3 0 006 0V3M17 21V3c-2.5 1-4 4-4 7 0 2 1 3 4 3'],
+    ['#FF7A6B', 'GAS|GASOLINA|GASOLINE|FUEL|DIESEL|COMBUSTIBLE', 'M5 21V4h9v17M3 21h13M5 10h9M14 8l4 3v6a1.5 1.5 0 003 0V9l-3-3'],
+    ['#C9B458', 'TRUCK|CAMION|TRAILER|LOAD|CARGA', 'M2 6h12v11H2zM14 10h4l4 4v3h-8M6 20h.01M18 20h.01'],
+    ['#8FA8FF', 'HOUSING|HOUSE|HOME|RENT|RENTA|MORTGAGE|HIPOTECA|CASA|VIVIENDA|ALQUILER', 'M3 11l9-8 9 8M5 10v10h14V10M10 20v-6h4v6'],
+    ['#4FD1C5', 'CAR|AUTO|CARRO|COCHE|TRANSPORT|TRANSPORTE|TRANSPORTATION|UBER|LYFT|TAXI|BUS|PARKING|TOLL|PEAJE', 'M4 16v-4l2-6h12l2 6v4zM4 12h16M7 16v3M17 16v3'],
+    ['#7FD3FF', 'PHONE|CELL|CELULAR|TELEFONO|INTERNET|WIFI', 'M7 2h10v20H7zM11 18h2'],
+    ['#FFE14D', 'UTILITY|UTILITIE|SERVICIO|ELECTRICITY|ELECTRIC|LIGHT|LUZ|POWER|WATER|AGUA|BILL', 'M13 2L5 14h6l-1 8 8-12h-6z'],
+    ['#FF7FA8', 'HEALTH|SALUD|DOCTOR|MEDICAL|MEDICINE|MEDICINA|PHARMACY|FARMACIA|DENTIST|DENTISTA|GYM|GIMNASIO', 'M12 20s-8-5-8-11a4.5 4.5 0 018-2.5A4.5 4.5 0 0120 9c0 6-8 11-8 11z'],
+    ['#9FC3B0', 'INSURANCE|SEGURO', 'M12 2l8 3v6c0 5-3 9-8 11-5-2-8-6-8-11V5z'],
+    ['#C08BFF', 'SUBSCRIPTION|SUSCRIPCION|SUSCRIPCIONE|NETFLIX|SPOTIFY', 'M20 11a8 8 0 00-14-4L3 10M3 4v6h6M4 13a8 8 0 0014 4l3-3M21 20v-6h-6'],
+    ['#E07BFF', 'ENTERTAINMENT|ENTRETENIMIENTO|MOVIE|CINE|GAME|JUEGO|FUN|PARTY|FIESTA', 'M3 5h18v14H3zM10 9l5 3-5 3z'],
+    ['#FF8AD8', 'SHOPPING|COMPRA|CLOTHE|CLOTHING|ROPA|SHOE|ZAPATO|AMAZON', 'M5 8h14l1 13H4zM9 8V6a3 3 0 016 0v2'],
+    ['#B8C0CC', 'DEBT|DEUDA|CREDIT CARD|CARD|TARJETA|LOAN|PRESTAMO', 'M2 6h20v13H2zM2 10h20M6 15h4'],
+    ['#6FB7FF', 'EDUCATION|EDUCACION|SCHOOL|ESCUELA|COURSE|CURSO|BOOK|LIBRO', 'M2 9l10-5 10 5-10 5zM6 11v5c3 3 9 3 12 0v-5'],
+    ['#6BE585', 'SALARY|SALARIO|PAY|PAYCHECK|PAGO|WAGE|SUELDO|INCOME|CASH', 'M2 6h20v12H2zM12 9a3 3 0 100 6 3 3 0 000-6'],
+    ['#A6DB4F', 'BUSINESS|NEGOCIO|WORK|TRABAJO|JOB|CLIENT|CLIENTE', 'M3 8h18v12H3zM9 8V5h6v3M3 13h18'],
+    ['#FF9E9E', 'GIFT|REGALO', 'M4 11h16v10H4zM3 7h18v4H3zM12 7v14M12 7C9 7 7 3 9.5 3S12 7 12 7s0-4 2.5-4S15 7 12 7'],
+    ['#7BE0B0', 'REFUND|REEMBOLSO', 'M9 14L4 9l5-5M4 9h10a6 6 0 010 12h-3'],
+    ['#5CCBFF', 'INVESTMENT|INVERSION|INVERSIONE|STOCK|CRYPTO|BITCOIN|ETF|SAVING|AHORRO', 'M3 17l6-6 4 4 8-9M15 6h6v6'],
+    ['#63D8E8', 'TRAVEL|VIAJE|FLIGHT|VUELO|HOTEL|TRIP|VACATION|VACACIONE', 'M21 3L3 10l7 3 3 7z']
+  ].map(([color, words, path]) => ({ color, path, test: new RegExp(`\\b(?:${words})S?\\b`) }));
+  const OWN_COLORS = ['#FFC46B', '#8FE3A8', '#8CC8FF', '#D7A6FF', '#FFA3B5', '#7FE0DA', '#DAD36B', '#B9B4FF'];
+  const catLooks = new Map();
+  function catLook(cat) {
+    const key = catKey(cat);
+    if (!catLooks.has(key)) {
+      const plain = key.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+      const known = CAT_ICONS.find((c) => c.test.test(plain));
+      let sum = 0;
+      for (const ch of key) sum = (sum * 31 + ch.codePointAt(0)) % 9973;
+      catLooks.set(key, known || { color: key ? OWN_COLORS[sum % OWN_COLORS.length] : '#9AA7B4', letter: ([...key].find((c) => /[\p{L}\p{N}]/u.test(c)) || '•') });
+    }
+    return catLooks.get(key);
+  }
+  function catIcon(cat) {
+    const { color, path, letter } = catLook(cat);
+    return `<span class="ci" style="background:${color}" aria-hidden="true">${path ? `<svg viewBox="0 0 24 24"><path d="${path}"/></svg>` : esc(letter)}</span>`;
+  }
+
   const $ = (id) => document.getElementById(id);
   const money = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' });
   const compact = (n) => {
@@ -99,11 +143,9 @@
 
     const prefix = `${viewY}-${String(viewM + 1).padStart(2, '0')}-`;
     const monthTotals = sumFor(entries.filter((e) => e.date.startsWith(prefix)));
-    $('tIn').textContent = money.format(monthTotals.inc);
-    $('tOut').textContent = money.format(monthTotals.out);
-    $('tInv').textContent = money.format(monthTotals.inv);
     const tNet = $('tNet');
-    tNet.textContent = (monthTotals.net < 0 ? '−' : '') + money.format(Math.abs(monthTotals.net));
+    const finals = { tIn: monthTotals.inc, tOut: monthTotals.out, tInv: monthTotals.inv, tNet: monthTotals.net };
+    for (const id in finals) $(id).textContent = $(id).dataset.final = signed(finals[id]);
     tNet.className = monthTotals.net > 0 ? 'pos' : monthTotals.net < 0 ? 'neg' : '';
 
     // Every month together, so moving between months never hides the full picture
@@ -128,6 +170,13 @@
     const daysInMonth = new Date(viewY, viewM + 1, 0).getDate();
     const cells = Math.ceil((offset + daysInMonth) / 7) * 7;
     const todayKey = keyOf(new Date());
+    const heat = heatLevels();
+    const free = noSpend();
+    const freeHere = [...free.days].filter((k) => k.startsWith(prefix)).length;
+    const chip = $('freeChip'), current = todayKey.startsWith(prefix);
+    chip.hidden = !freeHere;
+    chip.innerHTML = `${CHECK}<span>${freeHere}${current && free.streak > 1 ? ` · Streak ${free.streak}` : ' no-spend'}</span>`;
+    chip.title = `${freeHere} days without expenses this month`;
 
     const grid = $('grid');
     grid.innerHTML = '';
@@ -144,6 +193,8 @@
       if (k === todayKey) btn.classList.add('today');
       if (list.length) btn.classList.add('has', s.inc ? 'd-in' : s.out ? 'd-out' : 'd-inv');
       btn.dataset.key = k;
+      const level = heat(s.out);
+      if (level) btn.classList.add('heat', 'h' + level);
 
       let label = `${MONTHS[d.getMonth()]} ${d.getDate()}`;
       let html = `<span class="num">${d.getDate()}</span>`;
@@ -151,13 +202,78 @@
       if (s.out) { html += `<span class="line neg">${cellMoney(s.out)}</span>`; label += `, expenses ${money.format(s.out)}`; }
       if (s.inv) { html += `<span class="line inv">${cellMoney(s.inv)}</span>`; label += `, invested ${money.format(s.inv)}`; }
       if (list.length > 1) html += `<span class="net">${list.length} transactions</span>`;
-      if (list.length) html += `<span class="dot" style="background:var(${s.inc ? '--pos' : s.out ? '--neg' : '--inv'})"></span>`;
+      // Corner: a check on days without expenses, then the biggest categories of the day
+      const marks = free.days.has(k) ? [`<span class="ci free">${CHECK}</span>`] : [];
+      if (free.days.has(k)) label += ', no expenses';
+      const cats = ['out', 'in', 'inv'].flatMap((t) => categoryTotals(list.filter((e) => e.type === t && catKey(e.cat))).map((c) => c.name));
+      for (const name of new Set(cats)) marks.push(catIcon(name));
+      if (marks.length) html += `<span class="marks">${marks.slice(0, 3).join('')}</span>`;
+      if (list.length && !cats.length) html += `<span class="dot" style="background:var(${s.inc ? '--pos' : s.out ? '--neg' : '--inv'})"></span>`;
       btn.innerHTML = html;
       btn.setAttribute('aria-label', label);
       btn.addEventListener('click', () => openDay(k, btn));
       grid.appendChild(btn);
     }
     fitHome();
+    countTotals(finals);
+    slideMonth(grid);
+  }
+
+  const signed = (n) => (n < 0 ? '−' : '') + money.format(Math.abs(n));
+  const calm = window.matchMedia('(prefers-reduced-motion: reduce)');
+
+  // The month totals count from the number on screen to the new one
+  const shown = { tIn: 0, tOut: 0, tInv: 0, tNet: 0 };
+  let countFrame = 0;
+  function countTotals(finals) {
+    cancelAnimationFrame(countFrame);
+    const from = { ...shown }, start = performance.now();
+    if (calm.matches || document.hidden) { Object.assign(shown, finals); return; }
+    const step = (t) => {
+      const p = Math.min(1, Math.max(0, (t - start) / 500)), ease = 1 - (1 - p) ** 3;
+      for (const id in finals) {
+        shown[id] = p === 1 ? finals[id] : round2(from[id] + (finals[id] - from[id]) * ease);
+        $(id).textContent = signed(shown[id]);
+      }
+      if (p < 1) countFrame = requestAnimationFrame(step);
+    };
+    step(start);
+  }
+
+  // The new month comes in from the side it belongs to
+  let shownMonth = null;
+  function slideMonth(grid) {
+    const month = viewY * 12 + viewM, side = shownMonth === null ? 0 : Math.sign(month - shownMonth);
+    shownMonth = month;
+    if (!side || calm.matches) return;
+    [grid, $('calTitle')].forEach((el, i) => el.animate(
+      [{ transform: `translateX(${side * (i ? 14 : 48)}px)`, opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 260, easing: 'cubic-bezier(.2,.8,.3,1)' }));
+  }
+
+  // Four levels of spending. A day is compared with the other days with expenses of this month and the 3 before,
+  // by position and not by amount, so one big payment does not leave the rest without color
+  function heatLevels() {
+    const from = keyOf(new Date(viewY, viewM - 3, 1)), to = keyOf(new Date(viewY, viewM + 1, 0)), days = {};
+    for (const e of entries) if (e.type === 'out' && e.date >= from && e.date <= to) days[e.date] = (days[e.date] || 0) + e.amount;
+    const sorted = Object.values(days).map(round2).sort((a, b) => a - b);
+    return (v) => {
+      if (!v) return 0;
+      if (sorted.length < 4) return 2;
+      return Math.min(4, 1 + Math.floor(sorted.filter((n) => n < v).length / sorted.length * 4));
+    };
+  }
+
+  // Finished days without expenses, counted from the first transaction on. Today still has time to change
+  const CHECK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 13l5 5 9-11"/></svg>';
+  function noSpend() {
+    const today = keyOf(new Date()), spent = new Set(), days = new Set();
+    let first = today, run = 0, best = 0;
+    for (const e of entries) { if (e.date < first) first = e.date; if (e.type === 'out') spent.add(e.date); }
+    for (let d = parseKey(first), k = first; k < today; d.setDate(d.getDate() + 1), k = keyOf(d)) {
+      if (k === today) break;
+      if (spent.has(k)) run = 0; else { days.add(k); run++; best = Math.max(best, run); }
+    }
+    return { days, best, streak: spent.has(today) ? 0 : run };
   }
 
   // The calendar screen stays still. It gets more compact step by step until everything fits,
@@ -178,7 +294,8 @@
   // Shrink the month totals together, only when one of them does not fit
   function fitTotals() {
     const els = [$('tIn'), $('tOut'), $('tInv'), $('tNet')];
-    els.forEach((el) => { el.style.fontSize = ''; });
+    // Measured with the final number, also while it is still counting
+    els.forEach((el) => { el.style.fontSize = ''; if (el.dataset.final) el.textContent = el.dataset.final; });
     const range = document.createRange();
     let ratio = 1;
     for (const el of els) {
@@ -390,10 +507,10 @@
     const total = sumFor(list).out;
     const sorted = categoryTotals(list).map((c) => [c.name, c.total]);
     const rows = sorted.length > 5 ? sorted.slice(0, 4) : sorted;
-    if (sorted.length > 5) rows.push([`${sorted.length - 4} others`, sorted.slice(4).reduce((n, r) => n + r[1], 0)]);
+    if (sorted.length > 5) rows.push([`${sorted.length - 4} others`, sorted.slice(4).reduce((n, r) => n + r[1], 0), true]);
     const max = Math.max(...rows.map((r) => r[1]));
-    box.innerHTML = '<ul class="cat-rows">' + rows.map(([name, v]) =>
-      `<li><span class="cat-name">${esc(name)}</span><span class="cat-track"><i style="width:${v / max * 100}%"></i></span><b>${money.format(v)}</b><small>${pct(v, total)}</small></li>`).join('') + '</ul>';
+    box.innerHTML = '<ul class="cat-rows">' + rows.map(([name, v, others]) =>
+      `<li><span class="cat-name">${catIcon(others || name === 'NO CATEGORY' ? '' : name)}${esc(name)}</span><span class="cat-track"><i style="width:${v / max * 100}%;background:${catLook(others || name === 'NO CATEGORY' ? '' : name).color}"></i></span><b>${money.format(v)}</b><small>${pct(v, total)}</small></li>`).join('') + '</ul>';
   }
 
   // Splits the period in days, weeks, months or years, whichever fits its length
@@ -573,7 +690,7 @@
       const title = e.note || cat || type.name;
       const sub = [type.name, e.note && cat ? cat : ''].filter(Boolean).join(' · ');
       li.innerHTML = `
-        <span class="dot" style="background:${type.color}"></span>
+        ${cat ? catIcon(cat) : `<span class="dot" style="background:${type.color}"></span>`}
         <div class="info"><p></p><small></small></div>
         <span class="amt ${type.cls}">${money.format(e.amount)}</span>
         <div class="acts">
@@ -656,6 +773,7 @@
       b.type = 'button';
       b.className = 'pick-name';
       b.textContent = u.name;
+      if (input === $('cat')) b.insertAdjacentHTML('afterbegin', catIcon(u.name));
       b.setAttribute('aria-pressed', String(key === typed));
       b.addEventListener('click', () => { input.value = key === typed ? '' : u.name; closePicks(); });
       const x = document.createElement('button');
@@ -933,11 +1051,21 @@
   function renderInsights() {
     $('insMonth').textContent = `${MONTHS[viewM]} ${viewY}`;
     const repeating = findRepeating();
+    renderNoSpend();
     renderSavings();
     renderChanges();
     renderWeekends(repeating);
     renderRepeating(repeating);
     renderProjection();
+  }
+
+  function renderNoSpend() {
+    const f = noSpend(), prefix = `${viewY}-${String(viewM + 1).padStart(2, '0')}-`;
+    const here = [...f.days].filter((k) => k.startsWith(prefix)).length;
+    if (!entries.length) { $('insFree').innerHTML = emptyMsg('Add transactions to count your days without expenses.'); return; }
+    const days = (n) => `${n} ${n === 1 ? 'day' : 'days'}`;
+    $('insFree').innerHTML = '<div class="free-row">' + [['Streak now', f.streak], ['Best streak', f.best], [MONTHS[viewM], here]]
+      .map(([name, n]) => `<div><small>${name}</small><b>${days(n)}</b></div>`).join('') + '</div><p>Finished days with no expenses written down</p>';
   }
 
   // Part of the income that was not spent; invested money counts as kept
@@ -968,7 +1096,7 @@
     const up = all.filter((c) => c.diff > 0).sort((a, b) => b.diff - a.diff).slice(0, 3);
     const down = all.filter((c) => c.diff < 0).sort((a, b) => a.diff - b.diff).slice(0, 3);
     if (!up.length && !down.length) { box.innerHTML = emptyMsg('You are spending the same as the month before.'); return; }
-    const row = (c) => `<li><span class="ins-arrow ${c.diff > 0 ? 'neg' : 'pos'}" aria-hidden="true">${c.diff > 0 ? '▲' : '▼'}</span><span class="cat-name">${esc(c.name)}</span>` +
+    const row = (c) => `<li><span class="ins-arrow ${c.diff > 0 ? 'neg' : 'pos'}" aria-hidden="true">${c.diff > 0 ? '▲' : '▼'}</span><span class="cat-name">${catIcon(c.name === 'NO CATEGORY' ? '' : c.name)}${esc(c.name)}</span>` +
       `<b>${money.format(Math.abs(c.diff))} ${c.diff > 0 ? 'more' : 'less'}</b><small>${c.was ? pct(Math.abs(c.diff), c.was) : 'new'}</small></li>`;
     box.innerHTML = `<ul class="ins-rows">${[...up, ...down].map(row).join('')}</ul><p>${shortDate(r.from)} – ${shortDate(cut)} against ${shortDate(r.back(r.from))} – ${shortDate(r.back(cut))}</p>`;
   }
@@ -993,7 +1121,7 @@
         const gap = Math.abs(Number(e.date.slice(8)) - day);
         return e.amount >= amount * .5 && e.amount <= amount * 1.5 && Math.min(gap, 30 - gap) <= 6;
       });
-      if (steady) found.push({ name, amount: round2(amount), day, ids: run.map((e) => e.id) });
+      if (steady) found.push({ name, cat: catKey(run[0].cat) || name, amount: round2(amount), day, ids: run.map((e) => e.id) });
       return steady;
     };
     for (const { name, list } of Object.values(groups)) {
@@ -1011,7 +1139,7 @@
     if (!found.length) { box.innerHTML = emptyMsg('Payments that repeat 3 months in a row will show here.'); return; }
     const total = round2(found.reduce((n, f) => n + f.amount, 0));
     box.innerHTML = `<p><b class="ins-mid">${money.format(total)}</b> a month · ${money.format(total * 12)} a year</p><ul class="ins-rows">` +
-      found.slice(0, 8).map((f) => `<li><span class="cat-name">${esc(f.name)}</span><small>around day ${f.day}</small><b>${money.format(f.amount)}</b></li>`).join('') + '</ul>' +
+      found.slice(0, 8).map((f) => `<li><span class="cat-name">${catIcon(f.cat)}${esc(f.name)}</span><small>around day ${f.day}</small><b>${money.format(f.amount)}</b></li>`).join('') + '</ul>' +
       (found.length > 8 ? `<p>And ${found.length - 8} more</p>` : '');
   }
 

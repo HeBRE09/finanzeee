@@ -96,13 +96,13 @@
     </section>
 
     <section class="calendar" aria-label="Calendar">
-      <div class="cal-head"><button type="button" id="prev" aria-label="Previous month"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg></button><h2 id="calTitle"></h2><button type="button" id="next" aria-label="Next month"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button></div>
+      <div class="cal-head"><button type="button" id="prev" aria-label="Previous month"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg></button><div class="cal-name"><h2 id="calTitle"></h2><span class="free-chip" id="freeChip" hidden></span></div><button type="button" id="next" aria-label="Next month"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button></div>
       <div class="weekdays" aria-hidden="true">
         <span>Sun</span><span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span>
       </div>
       <div class="grid" id="grid"></div>
     </section>
-    <div class="legend"><span><i style="background:var(--pos)"></i>Income</span><span><i style="background:var(--neg)"></i>Expenses</span><span><i style="background:var(--inv)"></i>Invested</span></div>
+    <div class="legend"><span><i style="background:var(--pos)"></i>Income</span><span title="Darker to stronger: from low to high spending"><span class="scale" aria-hidden="true"><i class="h1"></i><i class="h2"></i><i class="h3"></i><i class="h4"></i></span>Expenses</span><span><i style="background:var(--inv)"></i>Invested</span></div>
     </div>
 
     <section class="insights" id="insights" aria-labelledby="insTitle">
@@ -111,6 +111,7 @@
       <div class="card tint-red"><h3>What changed</h3><div class="ins-body" id="insChanges"></div></div>
       <div class="card tint-orange"><h3>Weekends</h3><div class="ins-body" id="insWeekends"></div></div>
       <div class="card tint-blue"><h3>Repeating payments</h3><div class="ins-body" id="insRepeating"></div></div>
+      <div class="card ins-wide tint-green"><h3>No-spend days</h3><div class="ins-body" id="insFree"></div></div>
       <div class="card ins-wide">
         <h3>Your next months</h3>
         <p class="chart-empty" id="projEmpty" hidden></p>
