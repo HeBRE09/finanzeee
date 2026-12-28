@@ -92,7 +92,7 @@
 
   // ---------- Calendar ----------
   function render() {
-    $('monthTitle').textContent = `${MONTHS[viewM]} ${viewY}`;
+    $('calTitle').textContent = $('monthTitle').textContent = `${MONTHS[viewM]} ${viewY}`;
 
     const byDay = {};
     for (const e of entries) (byDay[e.date] ||= []).push(e);
@@ -151,6 +151,7 @@
       if (s.out) { html += `<span class="line neg">${cellMoney(s.out)}</span>`; label += `, expenses ${money.format(s.out)}`; }
       if (s.inv) { html += `<span class="line inv">${cellMoney(s.inv)}</span>`; label += `, invested ${money.format(s.inv)}`; }
       if (list.length > 1) html += `<span class="net">${list.length} transactions</span>`;
+      if (list.length) html += `<span class="dot" style="background:var(${s.inc ? '--pos' : s.out ? '--neg' : '--inv'})"></span>`;
       btn.innerHTML = html;
       btn.setAttribute('aria-label', label);
       btn.addEventListener('click', () => openDay(k, btn));
@@ -237,6 +238,7 @@
 
   function renderCharts() {
     hideTip();
+    if (!$('pace').clientWidth) return; // hidden tab: drawn when it opens
     const r = getRange();
     const list = between(r.from, r.to);
     const spent = list.filter((e) => e.type === 'out');
@@ -472,9 +474,6 @@
   const setHead = () => document.documentElement.style.setProperty('--head', head.offsetHeight + 'px');
   setHead();
   new ResizeObserver(setHead).observe(head);
-  const goTo = (id) => $(id).scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
-  $('toCalendar').addEventListener('click', () => goTo('calPage'));
-  $('toInsights').addEventListener('click', () => goTo('insights'));
   ['simIn', 'simOut'].forEach((id) => $(id).addEventListener('input', renderProjection));
   $('simReset').addEventListener('click', () => { $('simIn').value = 0; $('simOut').value = 0; renderProjection(); });
   window.addEventListener('scroll', hideTip, { passive: true });
@@ -1340,7 +1339,7 @@
     if (light) document.documentElement.dataset.theme = 'light';
     else delete document.documentElement.dataset.theme;
     $('themeBtn').setAttribute('aria-pressed', String(!light));
-    document.querySelector('meta[name="theme-color"]').content = light ? '#F2F2F7' : '#0B0F14';
+    document.querySelector('meta[name="theme-color"]').content = light ? '#F2F3F6' : '#05080B';
   }
   setTheme(document.documentElement.dataset.theme);
   $('themeBtn').addEventListener('click', () => {
@@ -1419,14 +1418,37 @@
   render();
   if (profile) $('profileNow').textContent = profile.name; else openProfiles();
 
-  // On phones the charts wait above: scroll up to see them
-  if (matchMedia('(max-width: 720px)').matches) {
-    let touched = false;
-    ['touchstart', 'wheel', 'keydown', 'pointerdown'].forEach((t) => window.addEventListener(t, () => { touched = true; }, { once: true, passive: true }));
-    const toCalendar = () => { if (!touched) $('calPage').scrollIntoView({ behavior: 'instant' }); };
-    toCalendar();
-    // Fonts can change heights while loading
-    if (document.fonts) document.fonts.ready.then(() => requestAnimationFrame(toCalendar));
-    window.addEventListener('load', toCalendar);
+  // ---------- Bottom tabs ----------
+  const tabBtns = [...document.querySelectorAll('.tabs button')];
+  function showTab(name) {
+    hideTip();
+    document.querySelector('.app').dataset.tab = name;
+    tabBtns.forEach((b) => { if (b.dataset.tab === name) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
+    window.scrollTo(0, 0);
+    if (name === 'home') fitTotals();
   }
+  tabBtns.forEach((b) => b.addEventListener('click', () => showTab(b.dataset.tab)));
+  document.querySelectorAll('.stat-go').forEach((b) => b.addEventListener('click', () => showTab('summary')));
+
+  // ---------- Month picker ----------
+  const monthBtn = $('monthBtn'), pop = $('monthPop');
+  let popY = viewY;
+  const closePop = () => { pop.hidden = true; monthBtn.setAttribute('aria-expanded', 'false'); };
+  function drawPop() {
+    $('popYear').textContent = popY;
+    $('popMonths').innerHTML = MONTHS.map((m, i) => `<button type="button" data-m="${i}" aria-label="${m} ${popY}" aria-pressed="${popY === viewY && i === viewM}">${m.slice(0, 3)}</button>`).join('');
+  }
+  monthBtn.addEventListener('click', () => {
+    if (!pop.hidden) { closePop(); return; }
+    popY = viewY; drawPop(); pop.hidden = false; monthBtn.setAttribute('aria-expanded', 'true');
+  });
+  $('popPrev').addEventListener('click', () => { popY--; drawPop(); });
+  $('popNext').addEventListener('click', () => { popY++; drawPop(); });
+  $('popMonths').addEventListener('click', (e) => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    viewY = popY; viewM = Number(b.dataset.m); closePop(); render();
+  });
+  document.addEventListener('pointerdown', (e) => { if (!e.target.closest('.month-nav')) closePop(); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !pop.hidden) { closePop(); monthBtn.focus(); } });
 })();
