@@ -1573,17 +1573,6 @@
     e.target.value = '';
   });
 
-  // Deslizar para cambiar de mes en móvil
-  let touchX = null;
-  const cal = document.querySelector('.calendar');
-  cal.addEventListener('touchstart', (e) => { touchX = e.touches[0].clientX; }, { passive: true });
-  cal.addEventListener('touchend', (e) => {
-    if (touchX === null) return;
-    const dx = e.changedTouches[0].clientX - touchX;
-    if (Math.abs(dx) > 60) shiftMonth(dx < 0 ? 1 : -1);
-    touchX = null;
-  });
-
   // App instalable / offline
   if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
     navigator.serviceWorker.register('sw.js').catch(() => {});
