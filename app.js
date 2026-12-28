@@ -142,7 +142,7 @@
       btn.className = 'day';
       if (d.getMonth() !== viewM) btn.classList.add('other');
       if (k === todayKey) btn.classList.add('today');
-      if (list.length) btn.classList.add('has');
+      if (list.length) btn.classList.add('has', s.inc ? 'd-in' : s.out ? 'd-out' : 'd-inv');
       btn.dataset.key = k;
 
       let label = `${MONTHS[d.getMonth()]} ${d.getDate()}`;
@@ -157,6 +157,22 @@
       btn.addEventListener('click', () => openDay(k, btn));
       grid.appendChild(btn);
     }
+    fitHome();
+  }
+
+  // The calendar screen stays still. It gets more compact step by step until everything fits,
+  // and only scrolls if the window is too short even for that
+  function fitHome() {
+    const root = document.documentElement.classList;
+    const home = document.querySelector('.app').dataset.tab === 'home';
+    root.toggle('still', home);
+    if (!home) return;
+    const fits = () => document.querySelector('.legend').getBoundingClientRect().bottom <= document.querySelector('.tabs').getBoundingClientRect().top + 1;
+    root.remove('tight', 'tighter');
+    if (!fits()) root.add('tight');
+    if (!fits()) root.add('tighter');
+    if (!fits()) root.remove('still');
+    fitTotals();
   }
 
   // Shrink the month totals together, only when one of them does not fit
@@ -1349,8 +1365,11 @@
   });
 
   // ---------- Events ----------
-  window.addEventListener('resize', fitTotals);
-  if (document.fonts) document.fonts.ready.then(fitTotals);
+  const refit = () => { fitTotals(); fitHome(); };
+  window.addEventListener('resize', refit);
+  if (document.fonts) document.fonts.ready.then(refit);
+  // iPhones ignore the no-zoom setting of the page, so the pinch is stopped here
+  document.addEventListener('gesturestart', (e) => e.preventDefault());
   $('prev').addEventListener('click', () => shiftMonth(-1));
   $('next').addEventListener('click', () => shiftMonth(1));
   $('today').addEventListener('click', () => { const d = new Date(); viewY = d.getFullYear(); viewM = d.getMonth(); render(); });
@@ -1426,6 +1445,7 @@
     tabBtns.forEach((b) => { if (b.dataset.tab === name) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
     window.scrollTo(0, 0);
     if (name === 'home') fitTotals();
+    fitHome();
   }
   tabBtns.forEach((b) => b.addEventListener('click', () => showTab(b.dataset.tab)));
   document.querySelectorAll('.stat-go').forEach((b) => b.addEventListener('click', () => showTab('summary')));
