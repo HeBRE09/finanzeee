@@ -389,7 +389,7 @@
     const over = s.net < 0, share = (v) => `${+(v / s.inc * 100).toFixed(1)}%`;
     const parts = [['Spent', s.out, '--neg'], ['Invested', s.inv, '--inv']];
     if (!over) parts.push(['Left', s.net, '--pos']);
-    box.innerHTML =
+    box.innerHTML = `<p class="lead"><b>${money.format(s.inc)}</b> total income</p>` +
       `<div class="flow-bar" aria-hidden="true">${parts.filter((p) => p[1] > 0).map((p) => `<i style="flex:${p[1]} 1 0;background:var(${p[2]})"></i>`).join('')}</div>` +
       `<div class="flow-key">${parts.map((p) => `<div><span><i style="background:var(${p[2]})"></i>${p[0]}</span><b>${share(p[1])}</b><small>${money.format(p[1])}</small></div>`).join('')}` +
       (over ? `<div><span>Over income</span><b>${share(-s.net)}</b><small>${money.format(-s.net)}</small></div>` : '') + '</div>';

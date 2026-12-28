@@ -667,3 +667,11 @@ html, body { text-transform:none; }
   .free-row b { font-size:16px; }
   .cat-name .ci { width:18px; height:18px; margin-right:5px; }
 }
+
+/* Expenses by category: full names. Phones put the bar under the name */
+#cats .cat-name { display:flex; align-items:center; white-space:normal; overflow:visible; overflow-wrap:anywhere; }
+@media (max-width:720px) {
+  #cats .cat-rows { gap:11px; }
+  #cats .cat-rows li { grid-template-columns:minmax(0,1fr) auto 30px; row-gap:5px; }
+  #cats .cat-track { grid-row:2; grid-column:1 / -1; }
+}
