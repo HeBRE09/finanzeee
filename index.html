@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" class="fx-glass fx-luz">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
@@ -17,6 +17,7 @@
   </script>
 </head>
 <body>
+  <div class="fx-luces" aria-hidden="true"><i></i><i></i><i></i></div>
   <div class="app" data-tab="home">
     <header class="top">
       <div class="brand">
@@ -96,7 +97,7 @@
     </section>
 
     <section class="calendar" aria-label="Calendar">
-      <div class="cal-head"><button type="button" id="prev" aria-label="Previous month"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg></button><div class="cal-name"><h2 id="calTitle"></h2><span class="free-chip" id="freeChip" hidden></span></div><button type="button" id="next" aria-label="Next month"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button></div>
+      <div class="cal-head"><button type="button" id="prev" aria-label="Previous month"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg></button><div class="cal-name"><h2 id="calTitle"></h2></div><button type="button" id="next" aria-label="Next month"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button></div>
       <div class="weekdays" aria-hidden="true">
         <span>Sun</span><span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span>
       </div>
@@ -111,7 +112,6 @@
       <div class="card tint-red"><h3>What changed</h3><div class="ins-body" id="insChanges"></div></div>
       <div class="card tint-orange"><h3>Weekends</h3><div class="ins-body" id="insWeekends"></div></div>
       <div class="card tint-blue"><h3>Repeating payments</h3><div class="ins-body" id="insRepeating"></div></div>
-      <div class="card ins-wide tint-green"><h3>No-spend days</h3><div class="ins-body" id="insFree"></div></div>
       <div class="card ins-wide">
         <h3>Your next months</h3>
         <p class="chart-empty" id="projEmpty" hidden></p>

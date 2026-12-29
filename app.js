@@ -171,12 +171,6 @@
     const cells = Math.ceil((offset + daysInMonth) / 7) * 7;
     const todayKey = keyOf(new Date());
     const heat = heatLevels();
-    const free = noSpend();
-    const freeHere = [...free.days].filter((k) => k.startsWith(prefix)).length;
-    const chip = $('freeChip'), current = todayKey.startsWith(prefix);
-    chip.hidden = !freeHere;
-    chip.innerHTML = `${CHECK}<span>${freeHere}${current && free.streak > 1 ? ` · Streak ${free.streak}` : ' no-spend'}</span>`;
-    chip.title = `${freeHere} days without expenses this month`;
 
     const grid = $('grid');
     grid.innerHTML = '';
@@ -202,9 +196,8 @@
       if (s.out) { html += `<span class="line neg">${cellMoney(s.out)}</span>`; label += `, expenses ${money.format(s.out)}`; }
       if (s.inv) { html += `<span class="line inv">${cellMoney(s.inv)}</span>`; label += `, invested ${money.format(s.inv)}`; }
       if (list.length > 1) html += `<span class="net">${list.length} transactions</span>`;
-      // Corner: a check on days without expenses, then the biggest categories of the day
-      const marks = free.days.has(k) ? [`<span class="ci free">${CHECK}</span>`] : [];
-      if (free.days.has(k)) label += ', no expenses';
+      // Corner: the biggest categories of the day
+      const marks = [];
       const cats = ['out', 'in', 'inv'].flatMap((t) => categoryTotals(list.filter((e) => e.type === t && catKey(e.cat))).map((c) => c.name));
       for (const name of new Set(cats)) marks.push(catIcon(name));
       if (marks.length) html += `<span class="marks">${marks.slice(0, 3).join('')}</span>`;
@@ -261,19 +254,6 @@
       if (sorted.length < 4) return 2;
       return Math.min(4, 1 + Math.floor(sorted.filter((n) => n < v).length / sorted.length * 4));
     };
-  }
-
-  // Finished days without expenses, counted from the first transaction on. Today still has time to change
-  const CHECK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 13l5 5 9-11"/></svg>';
-  function noSpend() {
-    const today = keyOf(new Date()), spent = new Set(), days = new Set();
-    let first = today, run = 0, best = 0;
-    for (const e of entries) { if (e.date < first) first = e.date; if (e.type === 'out') spent.add(e.date); }
-    for (let d = parseKey(first), k = first; k < today; d.setDate(d.getDate() + 1), k = keyOf(d)) {
-      if (k === today) break;
-      if (spent.has(k)) run = 0; else { days.add(k); run++; best = Math.max(best, run); }
-    }
-    return { days, best, streak: spent.has(today) ? 0 : run };
   }
 
   // The calendar screen stays still. It gets more compact step by step until everything fits,
@@ -1051,21 +1031,11 @@
   function renderInsights() {
     $('insMonth').textContent = `${MONTHS[viewM]} ${viewY}`;
     const repeating = findRepeating();
-    renderNoSpend();
     renderSavings();
     renderChanges();
     renderWeekends(repeating);
     renderRepeating(repeating);
     renderProjection();
-  }
-
-  function renderNoSpend() {
-    const f = noSpend(), prefix = `${viewY}-${String(viewM + 1).padStart(2, '0')}-`;
-    const here = [...f.days].filter((k) => k.startsWith(prefix)).length;
-    if (!entries.length) { $('insFree').innerHTML = emptyMsg('Add transactions to count your days without expenses.'); return; }
-    const days = (n) => `${n} ${n === 1 ? 'day' : 'days'}`;
-    $('insFree').innerHTML = '<div class="free-row">' + [['Streak now', f.streak], ['Best streak', f.best], [MONTHS[viewM], here]]
-      .map(([name, n]) => `<div><small>${name}</small><b>${days(n)}</b></div>`).join('') + '</div><p>Finished days with no expenses written down</p>';
   }
 
   // Part of the income that was not spent; invested money counts as kept
