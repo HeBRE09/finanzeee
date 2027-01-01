@@ -158,7 +158,12 @@
 
   function show() {
     const s = read(SESSION), text = statusText();
-    $('cloudNow').textContent = text;
+    // In the menu: a short word and a color say if the copy is safe
+    const st = state(), safe = s && st.linked && !problem && !uploading && !read(DIRTY) && st.last;
+    const [mode, tag] = safe ? ['ok', 'Saved'] : !s && !st.user ? ['off', 'Off'] : uploading ? ['wait', 'Saving'] : !s || problem || !st.linked ? ['warn', 'Check'] : ['wait', 'Pending'];
+    $('cloudBtn').dataset.state = mode;
+    $('cloudTag').textContent = tag;
+    $('cloudNow').textContent = safe ? when(st.last).replace(/^t/, 'T') : mode === 'off' ? 'Not connected' : text;
     document.querySelectorAll('[data-cloud]').forEach((el) => { el.hidden = (el.dataset.cloud === 'in') !== !!s; });
     $('cloudSub').textContent = s ? `${s.email} · ${text}` : 'Sign in to save a copy of all your profiles after every change';
     $('cloudCopies').hidden = $('cloudRestore').hidden = !s || !copies.length;

@@ -961,6 +961,11 @@
     }
   }
 
+  function showProfile() {
+    $('profileNow').textContent = profile.name;
+    $('profileFace').textContent = [...profile.name][0];
+  }
+
   function renameProfile(p, row) {
     row.innerHTML = '<input maxlength="24" autocomplete="off" aria-label="Profile name"><button type="button" class="primary-btn">Save</button>';
     const [input, ok] = row.children;
@@ -972,7 +977,7 @@
       if (error) return;
       p.name = name;
       saveProfiles(profiles);
-      if (p === profile) $('profileNow').textContent = name;
+      if (p === profile) showProfile();
       renderProfiles();
     };
     ok.addEventListener('click', apply);
@@ -1578,7 +1583,7 @@
   }
 
   render();
-  if (profile) $('profileNow').textContent = profile.name; else openProfiles();
+  if (profile) showProfile(); else openProfiles();
 
   // ---------- Bottom tabs ----------
   const tabBtns = [...document.querySelectorAll('.tabs button')];
