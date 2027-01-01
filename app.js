@@ -99,6 +99,7 @@
   function saveProfiles(list) {
     localStorage.setItem(PROFILES_KEY, JSON.stringify(list));
     profiles = list;
+    changed();
   }
 
   // ---------- Data ----------
@@ -110,7 +111,9 @@
       return Array.isArray(raw) ? raw.filter(validEntry) : [];
     } catch { return []; }
   }
-  function save(list = entries, id = profile.id) { localStorage.setItem(profileStore(STORE_KEY, id), JSON.stringify(list)); }
+  function save(list = entries, id = profile.id) { localStorage.setItem(profileStore(STORE_KEY, id), JSON.stringify(list)); changed(); }
+  // Tells the cloud backup that there is something new to save
+  function changed() { window.dispatchEvent(new Event('finanzeee:change')); }
   function validEntry(e) {
     return e && typeof e.id === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(e.date) &&
       ['in', 'out', 'inv'].includes(e.type) && Number.isFinite(e.amount) && e.amount > 0;
@@ -927,7 +930,7 @@
     $('profileClose').hidden = !profile;
     $('exportAll').hidden = first;
     // Old data needs an owner before other profiles arrive
-    $('profileFiles').hidden = !!old;
+    $('profileFiles').hidden = $('profileCloud').hidden = !!old;
     const box = $('profileList');
     box.innerHTML = '';
     box.hidden = first;
@@ -1557,6 +1560,10 @@
     if (e.target.files[0]) importAll(e.target.files[0]);
     e.target.value = '';
   });
+
+  // What the cloud backup can use
+  const allData = () => profiles.map((p) => ({ name: p.name, entries: load(p.id) }));
+  window.finanzeee = { profiles: allData, restore: importProfiles };
 
   // App instalable / offline
   if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {

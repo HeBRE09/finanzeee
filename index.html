@@ -37,6 +37,7 @@
           <button id="pdfBtn">Export PDF</button>
           <button id="exportBtn">Export backup</button>
           <label class="file-btn">Import backup<input type="file" id="importInput" accept="application/json" hidden></label>
+          <button id="cloudBtn">Cloud backup<br><small class="muted" id="cloudNow">Off</small></button>
         </div>
       </div>
       </div>
@@ -220,13 +221,30 @@
         <button type="button" class="ghost-btn" id="exportAll">Export all</button>
         <label class="ghost-btn" tabindex="-1">Import<input type="file" id="importAll" accept="application/json" aria-label="Import profiles"></label>
       </div>
+      <button type="button" class="ghost-btn" id="profileCloud">Cloud backup</button>
       <p class="muted" id="profileInfo" role="status"></p>
       <button type="button" class="ghost-btn" id="profileClose">Close</button>
+    </form>
+  </dialog>
+  <dialog class="pdf-dialog" id="cloudDialog" aria-labelledby="cloudTitle">
+    <form id="cloudForm" novalidate>
+      <h2 id="cloudTitle">Cloud backup</h2>
+      <p class="muted" id="cloudSub"></p>
+      <label class="field" data-cloud="out"><span>Email</span><input type="email" id="cloudEmail" autocomplete="username"></label>
+      <label class="field" data-cloud="out"><span>Password</span><input type="password" id="cloudPass" autocomplete="current-password"></label>
+      <button type="submit" class="primary-btn" id="cloudEnter" data-cloud="out">Sign in</button>
+      <label class="field" id="cloudCopies" hidden><span>Saved copies</span><select id="cloudDay"></select></label>
+      <button type="button" class="ghost-btn" id="cloudRestore" hidden>Restore this copy</button>
+      <button type="button" class="primary-btn" id="cloudSave" data-cloud="in" hidden>Back up now</button>
+      <p class="muted" id="cloudInfo" role="status"></p>
+      <button type="button" class="ghost-btn" id="cloudOut" data-cloud="in" hidden>Sign out</button>
+      <button type="button" class="ghost-btn" id="cloudClose">Close</button>
     </form>
   </dialog>
   <div class="tip" id="tip" hidden></div>
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
   <script src="app.js"></script>
+  <script src="cloud.js"></script>
 </body>
 </html>
