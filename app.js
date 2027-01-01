@@ -876,27 +876,38 @@
     URL.revokeObjectURL(a.href);
   }
 
-  // Adds only what the profile does not have yet
-  function mergeEntries(list, id) {
-    const mine = load(id), ids = new Set(mine.map((e) => e.id));
-    let added = 0;
-    for (const e of list) if (!ids.has(e.id)) { ids.add(e.id); mine.push(e); added++; }
-    save(mine, id);
-    if (profile && profile.id === id) { entries = mine; render(); }
-    return added;
-  }
+  // Valid transactions of a file, each one only once
+  const cleanEntries = (list) => [...new Map(list.filter(validEntry).map((e) => [e.id, e])).values()];
 
-  // A file with several profiles: same name joins that profile, a new name creates it
+  // A file with profiles takes the place of everything saved before. Returns a message only when nothing was imported
   function importProfiles(list) {
-    let count = 0, added = 0;
+    const found = new Map();
     for (const item of list) {
       const name = cleanName(item && item.name);
       if (!name || !Array.isArray(item.entries)) continue;
-      const p = profiles.find((x) => textKey(x.name) === textKey(name)) || addProfile(name, uid());
-      added += mergeEntries(item.entries.filter(validEntry), p.id);
-      count++;
+      const key = textKey(name), same = found.get(key);
+      found.set(key, { name: same ? same.name : name, entries: cleanEntries([...(same ? same.entries : []), ...item.entries]) });
     }
-    return count ? `${count} ${count === 1 ? 'profile' : 'profiles'} · ${countText(added)} imported` : 'The file has no valid profiles';
+    if (!found.size) return 'The file has no valid profiles';
+    const fresh = [...found.values()].map((p) => ({ ...p, id: uid() }));
+    const old = profiles;
+    const describe = (n, t) => `${n} ${n === 1 ? 'profile' : 'profiles'} · ${countText(t)}`;
+    const total = (lists) => lists.reduce((sum, l) => sum + l.length, 0);
+    if (old.length && !confirm(`Replace everything with this file?\n\nDeleted: ${describe(old.length, total(old.map((p) => load(p.id))))}\nImported: ${describe(fresh.length, total(fresh.map((p) => p.entries)))}\n\nThis cannot be undone.`)) return 'Import canceled';
+    // The old data is deleted only after all the new data is saved
+    try {
+      for (const p of fresh) save(p.entries, p.id);
+      saveProfiles(fresh.map(({ id, name }) => ({ id, name })));
+    } catch {
+      for (const p of fresh) localStorage.removeItem(profileStore(STORE_KEY, p.id));
+      return 'Not enough space to import. Your data was not changed';
+    }
+    for (const p of old) [STORE_KEY, ...HIDDEN_KEYS].forEach((key) => localStorage.removeItem(profileStore(key, p.id)));
+    // Stay in the profile with the same name; without it, the app asks which one to open
+    const next = profile && profiles.find((p) => textKey(p.name) === textKey(profile.name));
+    if (next) localStorage.setItem(PROFILE_KEY, next.id); else localStorage.removeItem(PROFILE_KEY);
+    location.reload();
+    return '';
   }
   const countText = (n) => `${n} ${n === 1 ? 'transaction' : 'transactions'}`;
 
@@ -1011,12 +1022,16 @@
     reader.onload = () => {
       try {
         const parsed = JSON.parse(reader.result);
-        if (Array.isArray(parsed.profiles)) { toast(importProfiles(parsed.profiles)); return; }
+        if (Array.isArray(parsed.profiles)) { const msg = importProfiles(parsed.profiles); if (msg) toast(msg); return; }
         const from = cleanName(parsed.profile);
-        if (from && textKey(from) !== textKey(profile.name) && !confirm(`This backup is from "${from}". Add it to "${profile.name}"?`)) return;
-        const list = (Array.isArray(parsed) ? parsed : parsed.entries || []).filter(validEntry);
+        const list = cleanEntries(Array.isArray(parsed) ? parsed : parsed.entries || []);
         if (!list.length) { toast('The file has no valid transactions'); return; }
-        toast(`${countText(mergeEntries(list, profile.id))} imported`);
+        const other = from && textKey(from) !== textKey(profile.name) ? `This backup is from "${from}". ` : '';
+        if ((other || entries.length) && !confirm(`${other}Replace the ${countText(entries.length)} of "${profile.name}" with the ${countText(list.length)} of this file? This cannot be undone.`)) return;
+        save(list);
+        entries = list;
+        render();
+        toast(`${countText(list.length)} imported`);
       } catch { toast('Could not read the file'); }
     };
     reader.readAsText(file);
