@@ -310,6 +310,11 @@ form { display: flex; flex-direction: column; gap: 14px; }
 .pdf-dialog h2 { margin: 0; font-family: 'Space Grotesk', sans-serif; font-size: 22px; font-weight: 600; }
 .pdf-dialog h2 + .muted { margin-top: -8px; }
 .pdf-dialog input { width: 100%; min-width: 0; }
+/* iPhones give date fields a width of their own, wider than the window; this makes them obey it */
+#pdfDialog { overflow-x: hidden; }
+#pdfDialog .field { min-width: 0; }
+#pdfDialog input[type="date"] { -webkit-appearance: none; appearance: none; display: block; max-width: 100%; line-height: 44px; }
+#pdfDialog input::-webkit-date-and-time-value { text-align: left; }
 .pdf-dialog .form-actions .ghost-btn { height: 48px; }
 /* Settings menu: who, then if the copy is safe, then the rest */
 .menu-list svg { flex: none; }
