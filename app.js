@@ -646,7 +646,14 @@
     set('--seen', v.height);
     set('--seen-top', v.offsetTop);
     set('--keys', Math.max(0, gap - v.offsetTop));
+    // On phones it goes to the top of the free space, below the clock, so the keyboard never covers the form
+    const top = 'max(8px, env(safe-area-inset-top))';
+    Object.assign($('sheet').style, keyboard && matchMedia('(max-width:720px)').matches
+      ? { top: `calc(${Math.round(v.offsetTop)}px + ${top})`, bottom: 'auto', maxHeight: `calc(${Math.round(v.height)}px - ${top} - 8px)`, borderRadius: '20px' }
+      : { top: '', bottom: '', maxHeight: '', borderRadius: '' });
   }
+  // The phone may still be moving the page when the keyboard appears, so the place is checked again
+  $('sheet').addEventListener('focusin', () => [150, 400, 800].forEach((ms) => setTimeout(placeSheet, ms)));
   if (window.visualViewport) ['resize', 'scroll'].forEach((t) => window.visualViewport.addEventListener(t, placeSheet));
 
   function renderDay() {

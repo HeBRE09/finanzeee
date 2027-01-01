@@ -199,12 +199,26 @@
     try { await work(); } catch (e) { info(explain(e)); } finally { button.disabled = false; show(); }
   }
 
+  // While the phone's keyboard is open, the window moves up to the space that is left
+  function place() {
+    const v = window.visualViewport, box = $('cloudDialog');
+    if (!v || !box.open) return;
+    const keyboard = v.scale < 1.05 && document.documentElement.clientHeight - v.height > 80;
+    const top = 'max(8px, env(safe-area-inset-top))';
+    Object.assign(box.style, keyboard
+      ? { top: `calc(${Math.round(v.offsetTop)}px + ${top})`, bottom: 'auto', marginTop: '0', marginBottom: '0', maxHeight: `calc(${Math.round(v.height)}px - ${top} - 8px)`, overflowY: 'auto' }
+      : { top: '', bottom: '', marginTop: '', marginBottom: '', maxHeight: '', overflowY: '' });
+  }
+  if (window.visualViewport) ['resize', 'scroll'].forEach((t) => window.visualViewport.addEventListener(t, place));
+  $('cloudDialog').addEventListener('focusin', () => [150, 400, 800].forEach((ms) => setTimeout(place, ms)));
+
   function open() {
     $('menuList').hidden = true;
     $('menuBtn').setAttribute('aria-expanded', 'false');
     info('');
     show();
     $('cloudDialog').showModal();
+    place();
     check();
   }
 
