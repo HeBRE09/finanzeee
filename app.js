@@ -441,6 +441,26 @@
     return Object.values(sums).sort((a, b) => b.total - a.total);
   }
 
+  // Inside a category: one line per comment, so each credit card shows its own total
+  const openCats = new Set();
+  function commentRows(list, cat, color) {
+    const sums = {};
+    for (const e of list) {
+      if ((catKey(e.cat) || 'NO CATEGORY') !== cat) continue;
+      const key = textKey(e.note);
+      const c = sums[key] ||= { key, name: key ? String(e.note).trim() : 'No comment', total: 0 };
+      c.total += e.amount;
+    }
+    const all = Object.values(sums);
+    if (!all.some((c) => c.key)) return '';
+    const sum = all.reduce((n, c) => n + c.total, 0);
+    const named = all.filter((c) => c.key).sort((a, b) => b.total - a.total);
+    const rows = named.length > 10 ? named.slice(0, 9) : named;
+    if (named.length > 10) rows.push({ name: `${named.length - 9} others`, total: named.slice(9).reduce((n, c) => n + c.total, 0) });
+    rows.push(...all.filter((c) => !c.key));
+    return rows.map((c) => `<li class="cat-sub"><span class="cat-name">${esc(c.name)}</span><span class="cat-track"><i style="width:${c.total / sum * 100}%;background:${color}"></i></span><b>${money.format(c.total)}</b><small>${pct(c.total, sum)}</small></li>`).join('');
+  }
+
   function renderCats(list) {
     const box = $('cats');
     if (!list.length) { box.innerHTML = emptyMsg('No expenses in this period.'); return; }
@@ -449,8 +469,23 @@
     const rows = sorted.length > 5 ? sorted.slice(0, 4) : sorted;
     if (sorted.length > 5) rows.push([`${sorted.length - 4} others`, sorted.slice(4).reduce((n, r) => n + r[1], 0), true]);
     const max = Math.max(...rows.map((r) => r[1]));
-    box.innerHTML = '<ul class="cat-rows">' + rows.map(([name, v, others]) =>
-      `<li><span class="cat-name">${catIcon(others || name === 'NO CATEGORY' ? '' : name)}${esc(name)}</span><span class="cat-track"><i style="width:${v / max * 100}%;background:${catLook(others || name === 'NO CATEGORY' ? '' : name).color}"></i></span><b>${money.format(v)}</b><small>${pct(v, total)}</small></li>`).join('') + '</ul>';
+    const row = document.activeElement.matches(':focus-visible') && document.activeElement.closest('#cats .cat-open'), focused = row && row.dataset.cat;
+    box.innerHTML = '<ul class="cat-rows">' + rows.map(([name, v, others]) => {
+      const look = others || name === 'NO CATEGORY' ? '' : name, color = catLook(look).color;
+      const inside = others ? '' : commentRows(list, name, color), open = inside && openCats.has(name);
+      const label = catIcon(look) + esc(name);
+      return `<li${inside ? ` class="cat-open" data-cat="${esc(name)}"` : ''}>${inside ? `<button type="button" class="cat-name" aria-expanded="${!!open}">${label}</button>` : `<span class="cat-name">${label}</span>`}<span class="cat-track"><i style="width:${v / max * 100}%;background:${color}"></i></span><b>${money.format(v)}</b><small>${pct(v, total)}</small></li>` + (open ? inside : '');
+    }).join('') + '</ul>';
+    // Drawing the list again must not lose the keyboard's place
+    const again = focused && [...box.querySelectorAll('.cat-open')].find((li) => li.dataset.cat === focused);
+    if (again) again.querySelector('button').focus({ preventScroll: true });
+    box.onclick = (ev) => {
+      const row = ev.target.closest('.cat-open');
+      if (!row) return;
+      const name = row.dataset.cat;
+      if (!openCats.delete(name)) openCats.add(name);
+      renderCats(list);
+    };
   }
 
   // Splits the period in days, weeks, months or years, whichever fits its length

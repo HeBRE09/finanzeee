@@ -724,3 +724,15 @@ body:has(#tNet.neg) .fx-luces i:nth-child(1) { --c:#FF4D61; }
 #tNet.pos { color:var(--bal); }
 :root[data-theme="light"] .s-net { --tint:#E0A800; }
 :root[data-theme="light"] .s-net > svg, :root[data-theme="light"] .s-net .stat-go { color:#A87900; }
+
+/* A category with comments opens on tap; the list stays at the top so the tapped row does not move */
+#cats { justify-content:flex-start; }
+.cat-open { cursor:pointer; }
+.cat-open button.cat-name { border:0; background:none; padding:0; color:inherit; font:inherit; text-align:left; border-radius:6px; }
+.cat-open button.cat-name:focus-visible { outline:2px solid var(--focus); outline-offset:2px; }
+.cat-open button.cat-name::after { content:""; flex:none; width:6px; height:6px; margin:0 4px 0 8px; border:solid var(--muted); border-width:0 2px 2px 0; transform:rotate(-45deg); transition:transform .15s; }
+.cat-open button.cat-name[aria-expanded="true"]::after { transform:rotate(45deg); }
+#cats .cat-sub .cat-name { padding-left:27px; color:var(--muted); }
+.cat-sub .cat-track i { height:6px; opacity:.65; }
+.cat-sub b { font-weight:500; }
+@media (max-width:720px) { #cats .cat-sub .cat-name { padding-left:23px; } .cat-open { min-height:30px; } }
