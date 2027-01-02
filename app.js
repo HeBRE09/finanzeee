@@ -585,6 +585,14 @@
   setHead();
   new ResizeObserver(setHead).observe(head);
   ['simIn', 'simOut'].forEach((id) => $(id).addEventListener('input', renderProjection));
+  $('costCut').addEventListener('input', renderCost);
+  $('costRows').addEventListener('click', (e) => {
+    const row = e.target.closest('tr');
+    if (!row) return;
+    costPick = row.querySelector('button').dataset.cost;
+    renderCost();
+    $('costRows').querySelector('.on button').focus({ preventScroll: true });
+  });
   $('simReset').addEventListener('click', () => { $('simIn').value = 0; $('simOut').value = 0; renderProjection(); });
   window.addEventListener('scroll', hideTip, { passive: true });
   // Always open on the same page: charts on a computer, calendar on a phone
@@ -1058,6 +1066,7 @@
     renderSavings();
     renderChanges();
     renderWeekends(repeating);
+    renderCost();
     renderProjection();
   }
 
@@ -1157,6 +1166,44 @@
       if (monthIndex(keyOf(r.from)) >= start && found.length) list.unshift({ from: r.from, ...sumFor(found) });
     }
     return list;
+  }
+
+  // The biggest expenses in a month, in a year and in weeks of pay (every Friday is a payday)
+  let costPick = '';
+  function renderCost() {
+    const past = finishedMonths(), k = past.length, ready = k >= 2 && past.some((m) => m.out) && past.some((m) => m.inc);
+    $('costBody').hidden = !ready;
+    $('costEmpty').hidden = ready;
+    if (!ready) { $('costEmpty').textContent = k < 2 ? `Needs 2 finished months with your data. You have ${k}.` : 'Needs your income and your expenses.'; return; }
+    const sum = (f) => past.reduce((n, m) => n + f(m), 0), cats = {};
+    let days = 0;
+    for (const m of past) {
+      const r = monthRange(m.from.getFullYear(), m.from.getMonth());
+      days += r.days;
+      for (const c of categoryTotals(between(r.from, r.to).filter((e) => e.type === 'out'))) {
+        const own = cats[c.name] ||= { name: c.name, total: 0, months: 0 };
+        own.total += c.total;
+        own.months++;
+      }
+    }
+    const friday = sum((m) => m.inc) / (days / 7), year = (total) => total / k * 12;
+    const fridays = (cost) => { const n = cost / friday; return n < 1 ? 'Less than 1' : String(Math.round(n)); };
+    // Something bought once is not a way of living: it has to show up in half of the months, and in 2 at least
+    const top = Object.values(cats).filter((c) => c.months >= Math.max(2, k / 2) && c.name !== 'NO CATEGORY').sort((a, b) => b.total - a.total).slice(0, 5);
+    const all = Math.round(year(sum((m) => m.out)) / friday);
+    $('costLead').textContent = all > 52 ? 'You spend more than what you earn in the 52 Fridays of a year' : `${all} of the 52 Fridays of a year go to pay for your life`;
+    if (!top.some((c) => c.name === costPick)) costPick = top.length ? top[0].name : '';
+    $('costRows').innerHTML = top.map((c) => `<tr class="${c.name === costPick ? 'on' : ''}"><th scope="row"><button type="button" data-cost="${esc(c.name)}" aria-pressed="${c.name === costPick}">${catIcon(c.name)}<span>${esc(c.name)}</span></button></th>` +
+      `<td>${roundMoney(year(c.total) / 12)}</td><td>${roundMoney(year(c.total))}</td><td><b>${fridays(year(c.total))}</b></td></tr>`).join('');
+    const pick = top.find((c) => c.name === costPick), cut = Number($('costCut').value);
+    $('costCut').closest('.sims').hidden = !pick;
+    if (pick) {
+      const saved = year(pick.total) * cut / 100;
+      $('costCutText').textContent = `${cut}% less on ${pick.name}`;
+      $('costCut').setAttribute('aria-valuetext', $('costCutText').textContent);
+      $('costKeep').innerHTML = `You keep <b class="pos">${roundMoney(saved / 12)}</b> a month and <b class="pos">${roundMoney(saved)}</b> a year`;
+    }
+    $('costBasis').textContent = `Based on ${k} finished months (${past.map((m) => MONTHS[m.from.getMonth()].slice(0, 3)).join(', ')}) and an average pay of ${roundMoney(friday)} a week. The year is your monthly average times 12.`;
   }
 
   function renderProjection() {

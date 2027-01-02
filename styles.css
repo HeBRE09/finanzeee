@@ -736,3 +736,11 @@ body:has(#tNet.neg) .fx-luces i:nth-child(1) { --c:#FF4D61; }
 .cat-sub .cat-track i { height:6px; opacity:.65; }
 .cat-sub b { font-weight:500; }
 @media (max-width:720px) { #cats .cat-sub .cat-name { padding-left:23px; } .cat-open { min-height:30px; } }
+
+/* What your life costs: tap an expense to try spending less on it */
+.cost tbody tr { cursor:pointer; } .cost th, .cost td { vertical-align:middle; }
+.cost button { display:flex; align-items:center; gap:8px; width:100%; min-height:28px; padding:0; border:0; background:none; color:inherit; font:inherit; text-align:left; overflow-wrap:anywhere; }
+.cost button:focus-visible { outline:2px solid var(--focus); outline-offset:2px; border-radius:6px; }
+.cost .on button span { text-decoration:underline; text-decoration-color:var(--go); text-decoration-thickness:2px; text-underline-offset:4px; }
+.sims[hidden] { display:none; } .sims #costKeep { align-self:center; font-size:14px; } .sims #costKeep .pos { color:var(--pos); }
+@media (max-width:720px) { .cost thead th { font-size:10px; } .cost button { gap:6px; } .cost .ci { width:18px; height:18px; } }

@@ -109,6 +109,16 @@
       <div class="card tint-red"><h3>What changed</h3><div class="ins-body" id="insChanges"></div></div>
       <div class="card tint-orange ins-wide"><h3>Weekends</h3><div class="ins-body" id="insWeekends"></div></div>
       <div class="card ins-wide">
+        <h3>What your life costs</h3>
+        <p class="chart-empty" id="costEmpty" hidden></p>
+        <div class="ins-body" id="costBody">
+          <p class="ins-text" id="costLead"></p>
+          <table class="proj cost"><thead><tr><th scope="col">Biggest</th><th scope="col">A month</th><th scope="col">A year</th><th scope="col">Fridays of work</th></tr></thead><tbody id="costRows"></tbody></table>
+          <div class="sims"><label>What if I spend <b id="costCutText"></b><input type="range" id="costCut" min="5" max="100" step="5" value="10"></label><p id="costKeep" role="status"></p></div>
+          <p id="costBasis"></p>
+        </div>
+      </div>
+      <div class="card ins-wide">
         <h3>Your next months</h3>
         <p class="chart-empty" id="projEmpty" hidden></p>
         <div class="ins-body" id="projBody">
