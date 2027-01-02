@@ -103,7 +103,6 @@ html { scroll-snap-type: y proximity; }
 .dates input { height: 40px; min-width: 0; border-radius: 10px; border: 1px solid var(--line); background: var(--panel); color: var(--text); padding: 0 10px; font-size: 13px; }
 .dates input:focus { outline: none; border-color: var(--focus); }
 .range-text { font-size: 11px; color: var(--muted); }
-.day-rows { position: absolute; inset: 0; justify-content: center; }
 .card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px 18px; min-width: 0; display: flex; flex-direction: column; gap: 10px; }
 .card h2 { margin: 0; font-size: 13px; font-weight: 600; }
 .card-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
@@ -116,11 +115,6 @@ html { scroll-snap-type: y proximity; }
 .plot svg { position: absolute; inset: 0; display: block; }
 .plot text { font-size: 10px; fill: var(--muted); }
 .gridl { stroke: var(--line); }
-.cross { stroke: var(--muted); }
-.ln { fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
-.ln.cur { stroke: var(--neg); }
-.ln.prev { stroke: var(--muted); opacity: .7; }
-.end { fill: var(--neg); stroke: var(--panel); stroke-width: 2; }
 .hit { fill: transparent; }
 .hit:hover { fill: var(--panel-2); }
 #flow, #cats { flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 18px; }
@@ -185,12 +179,10 @@ html { scroll-snap-type: y proximity; }
 :root[data-theme="light"] .tint-green { background: linear-gradient(160deg, #D9F7E3, #F4FDF7); border-color: #A9E5BD; }
 :root[data-theme="light"] .tint-red { background: linear-gradient(160deg, #FFE1E6, #FFF7F8); border-color: #FFBBC5; }
 :root[data-theme="light"] .tint-orange { background: linear-gradient(160deg, #FFEBC9, #FFFAF1); border-color: #F7D08F; }
-:root[data-theme="light"] .tint-blue { background: linear-gradient(160deg, #D6ECFF, #F4FAFF); border-color: #A5D3FA; }
 :root[data-theme="light"] .sims input { accent-color: #008A1A; }
 :root[data-theme="light"] .dash .card:nth-of-type(2) { background: linear-gradient(160deg, #D9F7E3, #F4FDF7); border-color: #A9E5BD; }
-:root[data-theme="light"] .dash .card:nth-of-type(3) { background: linear-gradient(160deg, #FFE1E6, #FFF7F8); border-color: #FFBBC5; }
-:root[data-theme="light"] .dash .card:nth-of-type(4) { background: linear-gradient(160deg, #FFEBC9, #FFFAF1); border-color: #F7D08F; }
-:root[data-theme="light"] .dash .card:nth-of-type(5) { background: linear-gradient(160deg, #D6ECFF, #F4FAFF); border-color: #A5D3FA; }
+:root[data-theme="light"] .dash .card:nth-of-type(3) { background: linear-gradient(160deg, #FFEBC9, #FFFAF1); border-color: #F7D08F; }
+:root[data-theme="light"] .dash .card:nth-of-type(4) { background: linear-gradient(160deg, #D6ECFF, #F4FAFF); border-color: #A5D3FA; }
 :root[data-theme="light"] .dash .gridl { stroke: rgba(17,22,28,.12); }
 :root[data-theme="light"] .dash .hit:hover { fill: rgba(17,22,28,.06); }
 
@@ -475,6 +467,7 @@ html, body { text-transform:none; }
 .legend span { display:flex; align-items:center; gap:7px; }
 .legend i { width:10px; height:10px; border-radius:50%; }
 .dash { min-height:calc(100dvh - var(--head,130px) - var(--nav) - 40px); grid-template-rows:auto auto minmax(230px,1fr) minmax(230px,1fr); }
+.dash .card:last-child { grid-column:1 / -1; }
 .insights { min-height:0; }
 .tabs { position:fixed; left:0; right:0; bottom:0; z-index:36; display:flex; justify-content:center; padding-bottom:env(safe-area-inset-bottom); background:var(--bg); border-top:1px solid var(--line); }
 .tabs button { position:relative; flex:1; max-width:180px; height:var(--nav); border:0; background:none; color:var(--muted); display:flex; flex-direction:column; align-items:center; justify-content:center; gap:4px; font-size:12px; font-weight:600; }
@@ -503,7 +496,7 @@ html, body { text-transform:none; }
   .day .line { font-size:clamp(9px,2.6vw,11px); line-height:1.2; }
   .day .dot { width:5px; height:5px; }
   .legend { padding:6px 10px; font-size:11px; }
-  .dash { gap:8px; grid-template-rows:auto auto auto minmax(170px,1fr) auto minmax(170px,1fr); }
+  .dash { gap:8px; grid-template-rows:auto auto auto auto minmax(170px,1fr); }
   .card { padding:12px; border-radius:14px; gap:8px; }
   .card h2 { font-size:13px; }
   .periods button { height:38px; font-size:12px; }

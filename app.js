@@ -354,13 +354,12 @@
 
   function renderCharts() {
     hideTip();
-    if (!$('pace').clientWidth) return; // hidden tab: drawn when it opens
+    if (!$('months').clientWidth) return; // hidden tab: drawn when it opens
     const r = getRange();
     const list = between(r.from, r.to);
     const spent = list.filter((e) => e.type === 'out');
     $('rangeText').textContent = spanText(r.from, r.to);
     renderFlow(sumFor(list));
-    renderPace(spent, r);
     renderCats(spent);
     renderBars(r);
   }
@@ -424,48 +423,6 @@
       ticks.push([Math.round((d - r.from) / 864e5) + 1, MONTHS[d.getMonth()].slice(0, 3)]);
     }
     return ticks;
-  }
-
-  function renderPace(list, r) {
-    const box = $('pace');
-    const { days } = r;
-    const { cur, prev, upTo, note, hasPrev, dateAt, prevAt } = getPace(list, r);
-    $('paceTitle').textContent = `Spending vs ${r.prevName}`;
-    $('paceTotal').textContent = money.format(cur[upTo]);
-    $('paceNote').textContent = note;
-    box.onpointermove = box.onpointerdown = box.onpointerleave = null;
-    if (!list.length && !hasPrev) { box.innerHTML = emptyMsg('No expenses yet.'); return; }
-    if (days === 1) {
-      const top = Math.max(cur[1], prev[1]);
-      box.innerHTML = '<ul class="cat-rows day-rows">' + [[shortDate(r.from), cur[1], '--neg'], [shortDate(prevAt(1)), prev[1], '--muted']].map(([name, v, color]) =>
-        `<li><span class="cat-name">${name}</span><span class="cat-track"><i style="width:${v / top * 100}%;background:var(${color})"></i></span><b>${money.format(v)}</b></li>`).join('') + '</ul>';
-      return;
-    }
-
-    const W = box.clientWidth, H = box.clientHeight;
-    const L = 42, R = 8, T = 8, B = 18;
-    const max = niceMax(Math.max(cur[upTo], prev[days]));
-    const x = (d) => L + (d - 1) / (days - 1) * (W - L - R);
-    const y = (v) => H - B - v / max * (H - T - B);
-    const path = (arr, n) => arr.slice(1, n + 1).map((v, i) => `${i ? 'L' : 'M'}${x(i + 1).toFixed(1)} ${y(v).toFixed(1)}`).join('');
-    box.innerHTML = `<svg width="${W}" height="${H}" role="img" aria-label="Expenses ${money.format(cur[upTo])}. ${esc(note)}">` +
-      yAxis(max, y, L, W - R) +
-      paceTicks(r).map(([d, label]) => `<text x="${x(d)}" y="${H - 3}" text-anchor="${d === 1 ? 'start' : d === days ? 'end' : 'middle'}">${label}</text>`).join('') +
-      (hasPrev ? `<path d="${path(prev, days)}" class="ln prev"/>` : '') +
-      (upTo ? `<path d="${path(cur, upTo)}" class="ln cur"/><circle cx="${x(upTo)}" cy="${y(cur[upTo])}" r="4" class="end"/>` : '') +
-      `<line class="cross" y1="${T}" y2="${H - B}" visibility="hidden"/></svg>`;
-
-    const cross = box.querySelector('.cross');
-    box.onpointermove = box.onpointerdown = (ev) => {
-      const px = ev.clientX - box.getBoundingClientRect().left;
-      const d = Math.min(days, Math.max(1, Math.round((px - L) / (W - L - R) * (days - 1)) + 1));
-      cross.setAttribute('x1', x(d)); cross.setAttribute('x2', x(d)); cross.setAttribute('visibility', 'visible');
-      const rows = [];
-      if (d <= upTo) rows.push([`By ${shortDate(dateAt(d))}`, cur[d], '--neg']);
-      if (hasPrev) rows.push([`By ${shortDate(prevAt(d))}`, prev[d], '--muted']);
-      showTip(ev, 'Total spent', rows);
-    };
-    box.onpointerleave = () => { cross.setAttribute('visibility', 'hidden'); hideTip(); };
   }
 
   function yAxis(max, y, x1, x2) {
@@ -581,11 +538,11 @@
   // Charts are drawn at their real size, and the calendar page starts right under the fixed header
   let chartW = 0, chartH = 0;
   new ResizeObserver(() => {
-    const w = $('pace').clientWidth, h = $('pace').clientHeight;
+    const w = $('months').clientWidth, h = $('months').clientHeight;
     if (w === chartW && h === chartH) return;
     chartW = w; chartH = h;
     renderCharts();
-  }).observe($('pace'));
+  }).observe($('months'));
   const head = document.querySelector('.top');
   const setHead = () => document.documentElement.style.setProperty('--head', head.offsetHeight + 'px');
   setHead();
@@ -1064,7 +1021,6 @@
     renderSavings();
     renderChanges();
     renderWeekends(repeating);
-    renderRepeating(repeating);
     renderProjection();
   }
 
@@ -1132,15 +1088,6 @@
       if (rest.length) check(name, rest);
     }
     return found.sort((a, b) => b.amount - a.amount);
-  }
-
-  function renderRepeating(found) {
-    const box = $('insRepeating');
-    if (!found.length) { box.innerHTML = emptyMsg('Payments that repeat 3 months in a row will show here.'); return; }
-    const total = round2(found.reduce((n, f) => n + f.amount, 0));
-    box.innerHTML = `<p><b class="ins-mid">${money.format(total)}</b> a month · ${money.format(total * 12)} a year</p><ul class="ins-rows">` +
-      found.slice(0, 8).map((f) => `<li><span class="cat-name">${catIcon(f.cat)}${esc(f.name)}</span><small>around day ${f.day}</small><b>${money.format(f.amount)}</b></li>`).join('') + '</ul>' +
-      (found.length > 8 ? `<p>And ${found.length - 8} more</p>` : '');
   }
 
   // Everyday spending of the last 90 days; repeating payments are left out because their day is not a choice
