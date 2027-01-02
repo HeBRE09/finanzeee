@@ -133,6 +133,34 @@
     } catch {}
   }
 
+  // Restoring replaces what is here, and the next backup replaces today's copy. Both are kept first as
+  // separate copies, each in a past day with no copy of its own. Returns the days used
+  async function keepBefore(chosen) {
+    const s = read(SESSION), list = await listCopies(), used = new Set(list.map((c) => c.day)), kept = [], d = new Date();
+    const today = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    const put = async (profiles) => {
+      const free = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+      let day;
+      do { free.setDate(free.getDate() - 1); day = `${free.getFullYear()}-${String(free.getMonth() + 1).padStart(2, '0')}-${String(free.getDate()).padStart(2, '0')}`; } while (used.has(day));
+      used.add(day);
+      await table('on_conflict=user_id,day&select=saved_at', {
+        method: 'POST', headers: { Prefer: 'resolution=merge-duplicates,return=representation' },
+        body: { user_id: s.user, day, items: countItems(profiles), device: device(), data: { profiles } }
+      });
+      kept.push(day);
+    };
+    // The database can return the fields in another order
+    const same = (a, b) => { const plain = (l) => JSON.stringify(l.map((p) => [p.name, p.entries.map((e) => [e.id, e.date, e.type, e.amount, e.cat || '', e.note || ''])])); return plain(a) === plain(b); };
+    const here = app.profiles();
+    let inCloud = false;
+    if (used.has(today)) {
+      const [copy] = await table(`select=data&day=eq.${today}`);
+      if (copy && copy.data && Array.isArray(copy.data.profiles)) { inCloud = same(copy.data.profiles, here); if (chosen !== today) await put(copy.data.profiles); }
+    }
+    if (countItems(here) && !inCloud) await put(here);
+    return kept;
+  }
+
   function schedule() { clearTimeout(timer); timer = setTimeout(upload, WAIT); }
 
   window.addEventListener('finanzeee:change', () => { write(DIRTY, newId()); if (read(SESSION)) { show(); schedule(); } });
@@ -264,9 +292,17 @@
     info('Downloading…');
     const [copy] = await table(`select=data&day=eq.${$('cloudDay').value}`);
     if (!copy || !copy.data || !Array.isArray(copy.data.profiles)) { info('That copy is not available'); return; }
+    let kept = [];
+    try { kept = await keepBefore($('cloudDay').value); } catch (e) {
+      if (!confirm('The data you have now could not be saved as a separate copy. Restore anyway?')) { info(explain(e)); return; }
+    }
     // The app asks before replacing, and reloads when it finishes
     const message = app.restore(copy.data.profiles);
-    if (message) { info(message); return; }
+    if (message) {
+      info(message);
+      for (const day of kept) await table(`day=eq.${day}`, { method: 'DELETE' }); // not needed
+      return;
+    }
     // The choice is made: from now on this device continues the backups
     setState({ user: read(SESSION).user, linked: true, last: copies[0].saved_at });
   }));

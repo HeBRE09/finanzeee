@@ -672,6 +672,8 @@ html, body { text-transform:none; }
 @media (max-width:720px) { #cats .cat-rows li { grid-template-columns:126px minmax(0,1fr) auto 30px; } }
 
 .fx-luz .top { background:none; }
+/* The strip below is as wide as the window, scrollbar included: it must not add a sideways scroll */
+@media (min-width:721px) { html { overflow-x:clip; } }
 /* Full-width strip, so scrolled content never shows through the header */
 .fx-luz .app:not([data-tab="home"]) .top::before { content:""; position:absolute; z-index:-1; top:0; bottom:0; left:50%; width:100vw; transform:translateX(-50%); background:color-mix(in srgb,var(--bg) 72%,transparent); -webkit-backdrop-filter:blur(20px); backdrop-filter:blur(20px); }
 

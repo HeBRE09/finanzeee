@@ -114,6 +114,22 @@
     } catch { return []; }
   }
   function save(list = entries, id = profile.id) { localStorage.setItem(profileStore(STORE_KEY, id), JSON.stringify(list)); changed(); }
+  // Another window can have saved something: every change starts from what is stored now.
+  // False when this profile is gone and the page is loading again
+  function refresh() {
+    // The same objects stay in use: the profiles window works with them
+    profiles = loadProfiles().map((p) => { const own = profiles.find((o) => o.id === p.id); return own ? Object.assign(own, p) : p; });
+    if (!profile) return true;
+    if (!profiles.includes(profile)) { location.reload(); return false; } // deleted or replaced in the other window
+    entries = load();
+    return true;
+  }
+  // Keeps the change only if the device could save it
+  function commit(next) {
+    try { save(next); } catch { toast('Not enough space on this device. Nothing was saved'); return false; }
+    entries = next;
+    return true;
+  }
   // Tells the cloud backup that there is something new to save
   function changed() { window.dispatchEvent(new Event('finanzeee:change')); }
   function validEntry(e) {
@@ -706,7 +722,7 @@
       set(key, hide) {
         if (keys.has(key) === hide) return;
         if (hide) keys.add(key); else keys.delete(key);
-        localStorage.setItem(storeKey, JSON.stringify([...keys]));
+        try { localStorage.setItem(storeKey, JSON.stringify([...keys])); } catch {}
       }
     };
   }
@@ -806,15 +822,13 @@
     $('amount').focus();
   }
 
+  // 1,234.56 or 1.234,56 or 12,50. Anything that is not clear is refused instead of guessed
   function parseAmount(str) {
-    const clean = String(str).replace(/[^\d.,]/g, '');
-    // Acepta 1,234.56 o 1234,56
-    let n;
-    if (clean.includes('.') && clean.includes(',')) n = Number(clean.replace(/,/g, ''));
-    else if (clean.includes(',') && !clean.includes('.')) {
-      const parts = clean.split(',');
-      n = parts[parts.length - 1].length === 3 && parts.length > 1 ? Number(clean.replace(/,/g, '')) : Number(clean.replace(',', '.'));
-    } else n = Number(clean);
+    const t = String(str).replace(/[\s$]|usd/gi, '');
+    let n = NaN;
+    if (/^\d{1,3}(,\d{3})+(\.\d{0,2})?$/.test(t)) n = Number(t.replace(/,/g, ''));
+    else if (/^\d{1,3}((\.\d{3})+,\d{1,2}|(\.\d{3}){2,})$/.test(t)) n = Number(t.replace(/\./g, '').replace(',', '.'));
+    else if (/^(\d+[.,]?\d{0,2}|[.,]\d{1,2})$/.test(t)) n = Number(t.replace(',', '.'));
     return Number.isFinite(n) ? round2(n) : NaN;
   }
 
@@ -824,20 +838,21 @@
     if (!(amount > 0)) { toast('Enter a valid amount'); $('amount').focus(); return; }
     const data = { type: currentType(), amount, cat: $('cat').value.trim(), note: $('note').value.trim() };
 
+    if (!refresh()) return;
     if (editingId) {
       const e = entries.find((x) => x.id === editingId);
-      if (e && catKey(e.cat) !== catKey(data.cat)) hiddenCats.set(catKey(data.cat), false);
-      if (e && textKey(e.note) !== textKey(data.note)) hiddenComments.set(textKey(data.note), false);
-      if (e) Object.assign(e, data);
+      if (!e) { toast('This transaction was already deleted'); resetForm(); renderDay(); render(); return; }
+      if (!commit(entries.map((x) => x === e ? { ...e, ...data } : x))) return;
+      if (catKey(e.cat) !== catKey(data.cat)) hiddenCats.set(catKey(data.cat), false);
+      if (textKey(e.note) !== textKey(data.note)) hiddenComments.set(textKey(data.note), false);
       toast('Transaction updated');
     } else {
+      if (!commit([...entries, { id: uid(), date: selectedKey, ...data, createdAt: Date.now() }])) return;
       // Used again, so they are saved again
       hiddenCats.set(catKey(data.cat), false);
       hiddenComments.set(textKey(data.note), false);
-      entries.push({ id: uid(), date: selectedKey, ...data, createdAt: Date.now() });
       toast(`${TYPES[data.type].name} added`);
     }
-    save();
     const keepType = data.type;
     resetForm();
     $(TYPES[keepType].radio).checked = true;
@@ -848,14 +863,15 @@
 
   let undoTimer = null;
   function removeEntry(id) {
-    const idx = entries.findIndex((x) => x.id === id);
-    if (idx < 0) return;
-    const [removed] = entries.splice(idx, 1);
+    if (!refresh()) return;
+    const idx = entries.findIndex((x) => x.id === id), removed = entries[idx];
+    if (idx < 0) { renderDay(); render(); return; }
+    if (!commit(entries.filter((x) => x !== removed))) return;
     if (editingId === id) resetForm();
-    save(); renderDay(); render();
+    renderDay(); render();
     toast('Transaction deleted · tap to undo', () => {
-      entries.splice(idx, 0, removed);
-      save(); render(); if (selectedKey) renderDay();
+      if (!refresh() || entries.some((x) => x.id === id) || !commit([...entries.slice(0, idx), removed, ...entries.slice(idx)])) return;
+      render(); if (selectedKey) renderDay();
     });
   }
 
@@ -866,7 +882,7 @@
     t.textContent = msg;
     t.style.pointerEvents = onClick ? 'auto' : 'none';
     t.style.cursor = onClick ? 'pointer' : 'default';
-    t.onclick = onClick ? () => { onClick(); t.classList.remove('show'); } : null;
+    t.onclick = onClick ? () => { t.classList.remove('show'); onClick(); } : null;
     t.classList.add('show');
     clearTimeout(toastTimer);
     toastTimer = setTimeout(() => t.classList.remove('show'), onClick ? 5000 : 2000);
@@ -885,11 +901,12 @@
     a.href = URL.createObjectURL(blob);
     a.download = `finanzeee-${name}-${keyOf(new Date())}.json`;
     a.click();
-    URL.revokeObjectURL(a.href);
+    setTimeout(() => URL.revokeObjectURL(a.href), 60000); // phones can still be reading it
   }
 
   // Valid transactions of a file, each one only once
-  const cleanEntries = (list) => [...new Map(list.filter(validEntry).map((e) => [e.id, e])).values()];
+  const realDate = (e) => keyOf(parseKey(e.date)) === e.date;
+  const cleanEntries = (list) => [...new Map(list.filter((e) => validEntry(e) && realDate(e)).map((e) => [e.id, e])).values()];
 
   // A file with profiles takes the place of everything saved before. Returns a message only when nothing was imported
   function importProfiles(list) {
@@ -924,6 +941,7 @@
   const countText = (n) => `${n} ${n === 1 ? 'transaction' : 'transactions'}`;
 
   function openProfiles() {
+    if (!refresh()) return;
     renderProfiles();
     $('profileInfo').textContent = '';
     $('profileName').value = '';
@@ -1039,16 +1057,16 @@
     reader.onload = () => {
       try {
         const parsed = JSON.parse(reader.result);
+        if (!refresh()) return;
         if (Array.isArray(parsed.profiles)) { const msg = importProfiles(parsed.profiles); if (msg) toast(msg); return; }
         const from = cleanName(parsed.profile);
-        const list = cleanEntries(Array.isArray(parsed) ? parsed : parsed.entries || []);
+        const all = Array.isArray(parsed) ? parsed : parsed.entries || [], list = cleanEntries(all);
         if (!list.length) { toast('The file has no valid transactions'); return; }
         const other = from && textKey(from) !== textKey(profile.name) ? `This backup is from "${from}". ` : '';
         if ((other || entries.length) && !confirm(`${other}Replace the ${countText(entries.length)} of "${profile.name}" with the ${countText(list.length)} of this file? This cannot be undone.`)) return;
-        save(list);
-        entries = list;
+        if (!commit(list)) return;
         render();
-        toast(`${countText(list.length)} imported`);
+        toast(`${countText(list.length)} imported${all.length > list.length ? ` · ${all.length - list.length} not valid` : ''}`);
       } catch { toast('Could not read the file'); }
     };
     reader.readAsText(file);
@@ -1604,8 +1622,20 @@
     e.target.value = '';
   });
 
+  // The same app open in another window: show here what was saved there
+  function catchUp() {
+    const now = () => JSON.stringify([entries, profiles]), before = now();
+    if (!refresh() || now() === before) return;
+    render();
+    showProfile();
+    if (selectedKey) renderDay();
+    if ($('profileDialog').open) renderProfiles();
+  }
+  window.addEventListener('storage', (e) => { if (profile && (!e.key || e.key === PROFILES_KEY || e.key === profileStore(STORE_KEY, profile.id))) catchUp(); });
+  document.addEventListener('visibilitychange', () => { if (profile && !document.hidden) catchUp(); });
+
   // What the cloud backup can use
-  const allData = () => profiles.map((p) => ({ name: p.name, entries: load(p.id) }));
+  const allData = () => loadProfiles().map((p) => ({ name: p.name, entries: load(p.id) }));
   window.finanzeee = { profiles: allData, restore: importProfiles };
 
   // App instalable / offline
